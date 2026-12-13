@@ -1,0 +1,478 @@
+"""
+阶段 2 核心门禁脚本：
+1. 校验 output/stl/*.stl 全部 is_watertight == True 且包围盒 <= (300, 320, 325) mm（拓竹 H2D Pro）。
+2. 在 1 挡 (s=0)、2 挡 (s=13)、3 挡 (s=26)、N 挡 (s=39) 四个工况下，调用 OpenCASCADE B-Rep
+   shapeA.intersect(shapeB).val().Volume() 进行真实实体干涉检测。
+3. 使用 matplotlib (Agg, 微软雅黑) 渲染三张清晰检查图：
+   - docs/images/assembly_iso.png
+   - docs/images/assembly_top_cutaway.png
+   - docs/images/gears_4positions.png
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import time
+from pathlib import Path
+
+import cadquery as cq
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import matplotlib.patches as patches
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+import numpy as np
+import trimesh
+
+from cad.gears import gear_pitch_diameter, gear_tip_diameter
+from cad.params import (
+    B1,
+    B2,
+    GEN_NUM_SLOTS,
+    HOUSING_X,
+    HOUSING_Y,
+    HOUSING_Z,
+    M2_DRUM_OD,
+    M2_DRUM_X,
+    M2_SHOULDER_OD,
+    M2_SHOULDER_X,
+    P3_CENTERS_S0,
+    P3_GROOVE_X_S0,
+    P3_TEETH,
+    P4_CENTERS,
+    P4_TEETH,
+    P6_STATOR_R_OUT,
+    P6_STATOR_X,
+    P14_OD,
+    P14_X,
+    SHIFT_POSITIONS,
+    X1_CENTER,
+    Y_IN,
+    Y_MID,
+    Y_OUT,
+    Z1,
+    Z2,
+    Z_SHAFT,
+)
+from cad.parts_metal import (
+    build_M2_rotor_yoke_flywheel,
+    build_M3_shift_fork,
+    build_M4_bearing_plate_front,
+    build_M4_bearing_plate_rear,
+    build_REF_acrylic_lid,
+    build_REF_magnets,
+    build_REF_shift_rod,
+    build_REF_stator_cores,
+)
+from cad.parts_printed import (
+    build_P1_gear_Z64_input,
+    build_P2_gear_Z17_stage1,
+    build_P3_triple_sliding_cluster,
+    build_P4_output_gear_cluster,
+    build_P5_main_housing,
+    build_P6_stator_housing_and_console,
+    build_P7_shift_gate_top_rail,
+    build_P8_shift_slider_and_lever,
+    build_P11_shift_fork_printed,
+    build_P12_bearing_plate_front_printed,
+    build_P13_bearing_plate_rear_printed,
+    build_P14_rotor_magnet_cage,
+    build_P15_coil_bobbin,
+)
+
+ROOT = Path(__file__).resolve().parent.parent
+STL_DIR = ROOT / "output" / "stl"
+IMG_DIR = ROOT / "docs" / "images"
+IMG_DIR.mkdir(parents=True, exist_ok=True)
+
+BAMBU_H2D_PRO_MAX = (300.0, 320.0, 325.0)
+VOL_TOL = 1e-3  # mm^3
+
+
+def check_stl_watertight_and_bbox() -> tuple[bool, list[str]]:
+    stl_files = sorted(STL_DIR.glob("*.stl"))
+    if not stl_files:
+        return False, ["未找到任何 STL 文件，请先运行 cad/assembly.py"]
+
+    all_ok = len(stl_files) == 17
+    lines: list[str] = [f"  STL count = {len(stl_files)} (expected 17)"]
+    for p in stl_files:
+        mesh = trimesh.load_mesh(str(p))
+        wt = bool(mesh.is_watertight)
+        ext = tuple(float(x) for x in mesh.extents)
+        fits = all(ext[i] <= BAMBU_H2D_PRO_MAX[i] for i in range(3))
+        if not wt or not fits:
+            all_ok = False
+        lines.append(
+            f"  {p.name:<32s} watertight={wt}  bbox=({ext[0]:.1f}, {ext[1]:.1f}, {ext[2]:.1f}) mm  fits={fits}"
+        )
+    return all_ok, lines
+
+
+def brep_intersect_vol(a: cq.Workplane, b: cq.Workplane) -> float:
+    """使用 OpenCASCADE B-Rep 计算两实体真实交集体积 (mm^3)。"""
+    # 快速包围盒预筛：若包围盒不相交则直接返回 0.0
+    bba = a.val().BoundingBox()
+    bbb = b.val().BoundingBox()
+    if (
+        bba.xmax < bbb.xmin
+        or bbb.xmax < bba.xmin
+        or bba.ymax < bbb.ymin
+        or bbb.ymax < bba.ymin
+        or bba.zmax < bbb.zmin
+        or bbb.zmax < bba.zmin
+    ):
+        return 0.0
+    inter = a.intersect(b)
+    return float(inter.val().Volume())
+
+
+def check_brep_interferences() -> tuple[bool, list[str]]:
+    p1 = build_P1_gear_Z64_input()
+    p2 = build_P2_gear_Z17_stage1()
+    p4 = build_P4_output_gear_cluster()
+    p5 = build_P5_main_housing()
+    p6 = build_P6_stator_housing_and_console()
+    p7 = build_P7_shift_gate_top_rail()
+    m2 = build_M2_rotor_yoke_flywheel()
+    m4_f = build_M4_bearing_plate_front()
+    m4_r = build_M4_bearing_plate_rear()
+    p12_f = build_P12_bearing_plate_front_printed()
+    p13_r = build_P13_bearing_plate_rear_printed()
+    p14 = build_P14_rotor_magnet_cage()
+    p15_list = [build_P15_coil_bobbin(angle_deg=i * (360.0 / GEN_NUM_SLOTS)) for i in range(GEN_NUM_SLOTS)]
+    p15_all = cq.Workplane("XY").newObject([cq.Compound.makeCompound([b.val() for b in p15_list])])
+    rod = build_REF_shift_rod()
+    acrylic = build_REF_acrylic_lid()
+    ref_magnets = build_REF_magnets()
+    ref_cores = build_REF_stator_cores()
+
+    all_ok = True
+    lines: list[str] = []
+
+    # 静态检查（与挡位无关）
+    static_pairs = [
+        ("P1 vs P2 (一级啮合)", p1, p2),
+        ("P1 vs P5_housing", p1, p5),
+        ("P2 vs P5_housing", p2, p5),
+        ("P4 vs P5_housing", p4, p5),
+        ("P1 vs M4_front", p1, m4_f),
+        ("P4 vs M4_rear", p4, m4_r),
+        ("P4 vs M2_flywheel", p4, m2),
+        ("REF_acrylic vs P7", acrylic, p7),
+        ("REF_acrylic vs P5_housing", acrylic, p5),
+        ("P12_front vs P1", p12_f, p1),
+        ("P12_front vs P4", p12_f, p4),
+        ("P12_front vs P5_housing", p12_f, p5),
+        ("P13_rear vs P1", p13_r, p1),
+        ("P13_rear vs P4", p13_r, p4),
+        ("P13_rear vs P5_housing", p13_r, p5),
+        # 自制 12 极 9 槽永磁发电机全套干涉校验
+        ("GEN: M2 vs P14", m2, p14),
+        ("GEN: P14 vs REF_magnets (12)", p14, ref_magnets),
+        ("GEN: P14 vs REF_stator_cores (9)", p14, ref_cores),
+        ("GEN: P14 vs P15 (9)", p14, p15_all),
+        ("GEN: P15[0] vs P15[1]", p15_list[0], p15_list[1]),
+        ("GEN: P15 vs P6", p15_all, p6),
+        ("GEN: P6 vs P5_housing", p6, p5),
+        ("GEN: M2 vs P6", m2, p6),
+        ("GEN: M2 vs P5_housing", m2, p5),
+    ]
+    for label, sa, sb in static_pairs:
+        vol = brep_intersect_vol(sa, sb)
+        ok = vol <= VOL_TOL
+        if not ok:
+            all_ok = False
+        lines.append(f"  [STATIC] {label:<28s} vol = {vol:.6f} mm^3  ({'PASS' if ok else 'FAIL'})")
+
+    # 四挡动态检查
+    for gear_name, s_val in SHIFT_POSITIONS.items():
+        p3 = build_P3_triple_sliding_cluster(s_val)
+        m3 = build_M3_shift_fork(s_val)
+        p11 = build_P11_shift_fork_printed(s_val)
+        p8 = build_P8_shift_slider_and_lever(s_val)
+
+        dyn_pairs = [
+            (f"G{gear_name}(s={s_val:.0f}) P3 vs P4", p3, p4),
+            (f"G{gear_name}(s={s_val:.0f}) M3 vs P3", m3, p3),
+            (f"G{gear_name}(s={s_val:.0f}) M3 vs P4", m3, p4),
+            (f"G{gear_name}(s={s_val:.0f}) M3 vs P5", m3, p5),
+            (f"G{gear_name}(s={s_val:.0f}) M3 vs P7", m3, p7),
+            (f"G{gear_name}(s={s_val:.0f}) M3 vs Rod", m3, rod),
+            (f"G{gear_name}(s={s_val:.0f}) P11 vs P3", p11, p3),
+            (f"G{gear_name}(s={s_val:.0f}) P11 vs P4", p11, p4),
+            (f"G{gear_name}(s={s_val:.0f}) P11 vs P5", p11, p5),
+            (f"G{gear_name}(s={s_val:.0f}) P11 vs P7", p11, p7),
+            (f"G{gear_name}(s={s_val:.0f}) P11 vs Rod", p11, rod),
+            (f"G{gear_name}(s={s_val:.0f}) P12_front vs P3", p12_f, p3),
+            (f"G{gear_name}(s={s_val:.0f}) P13_rear vs P3", p13_r, p3),
+            (f"G{gear_name}(s={s_val:.0f}) P3 vs P5", p3, p5),
+            (f"G{gear_name}(s={s_val:.0f}) P3 vs M4_rear", p3, m4_r),
+            (f"G{gear_name}(s={s_val:.0f}) P8 vs P7", p8, p7),
+            (f"G{gear_name}(s={s_val:.0f}) REF_acrylic vs P8", acrylic, p8),
+        ]
+        for label, sa, sb in dyn_pairs:
+            vol = brep_intersect_vol(sa, sb)
+            ok = vol <= VOL_TOL
+            if not ok:
+                all_ok = False
+            lines.append(f"  [GEAR {gear_name}] {label:<28s} vol = {vol:.6f} mm^3  ({'PASS' if ok else 'FAIL'})")
+
+    return all_ok, lines
+
+
+# ==============================================================================
+# Matplotlib 渲染三张检查图
+# ==============================================================================
+
+def _cq_to_tris(wp: cq.Workplane, tol: float = 0.8):
+    verts, tris = wp.val().tessellate(tol)
+    v_arr = np.array([[v.x, v.y, v.z] for v in verts])
+    t_arr = np.array(tris)
+    return v_arr[t_arr]
+
+
+def render_assembly_iso() -> None:
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei"]
+    plt.rcParams["axes.unicode_minus"] = False
+
+    fig = plt.figure(figsize=(12, 9), dpi=150)
+    ax = fig.add_subplot(111, projection="3d")
+    ax.set_facecolor("#F7F9FC")
+
+    p15_all = cq.Workplane("XY").newObject(
+        [cq.Compound.makeCompound([build_P15_coil_bobbin(i * (360.0 / GEN_NUM_SLOTS)).val() for i in range(GEN_NUM_SLOTS)])]
+    )
+    items = [
+        (build_P5_main_housing(), "#4A5568", 0.20, 1.2),
+        (build_P6_stator_housing_and_console(), "#2B6CB0", 0.30, 1.2),
+        (build_P1_gear_Z64_input(), "#DD6B20", 0.85, 0.8),
+        (build_P2_gear_Z17_stage1(), "#38A169", 0.85, 0.8),
+        (build_P3_triple_sliding_cluster(0.0), "#E53E3E", 0.85, 0.8),
+        (build_P4_output_gear_cluster(), "#319795", 0.85, 0.8),
+        (build_M2_rotor_yoke_flywheel(), "#718096", 0.90, 0.8),
+        (build_P14_rotor_magnet_cage(), "#ED8936", 0.75, 0.8),
+        (build_REF_magnets(), "#CBD5E0", 0.95, 0.8),
+        (build_REF_stator_cores(), "#2D3748", 0.95, 0.8),
+        (p15_all, "#ECC94B", 0.85, 0.8),
+        (build_M3_shift_fork(0.0), "#D69E2E", 0.95, 0.8),
+        (build_P7_shift_gate_top_rail(), "#805AD5", 0.75, 0.8),
+        (build_P8_shift_slider_and_lever(0.0), "#D53F8C", 0.90, 0.8),
+    ]
+
+    for wp, color, alpha, tol in items:
+        polys = _cq_to_tris(wp, tol=tol)
+        # 抽样最多 12000 个三角面保证渲染流畅且不缺面
+        if len(polys) > 12000:
+            step = max(1, len(polys) // 12000)
+            polys = polys[::step]
+        coll = Poly3DCollection(polys, facecolors=color, alpha=alpha, edgecolors="none")
+        ax.add_collection3d(coll)
+
+    ax.set_xlim(-45, 220)
+    ax.set_ylim(-165, 130)
+    ax.set_zlim(0, 200)
+    ax.set_box_aspect((265, 295, 200))
+    ax.view_init(elev=25, azim=-45)
+    ax.set_xlabel("X 轴向 (mm)")
+    ax.set_ylabel("Y 横向 (mm)")
+    ax.set_zlabel("Z 高度 (mm)")
+    ax.set_title("手摇两级变速发电机总装三维等轴测视图 (1挡 s=0)", fontsize=13, fontweight="bold")
+    plt.tight_layout()
+    plt.savefig(str(IMG_DIR / "assembly_iso.png"), dpi=150)
+    plt.close(fig)
+
+
+def _draw_top_cutaway_ax(ax, shift_s: float, title: str, show_housing: bool = True) -> None:
+    if show_housing:
+        # 箱体轮廓
+        ax.add_patch(
+            patches.Rectangle(
+                (HOUSING_X[0], HOUSING_Y[0]),
+                HOUSING_X[1] - HOUSING_X[0],
+                HOUSING_Y[1] - HOUSING_Y[0],
+                fill=False,
+                edgecolor="#2D3748",
+                lw=2.0,
+                label="P5 主箱体",
+            )
+        )
+        # M2 导磁背铁飞轮（台肩 + 背铁鼓）
+        ax.add_patch(
+            patches.Rectangle(
+                (M2_SHOULDER_X[0], Y_OUT - M2_SHOULDER_OD / 2),
+                M2_SHOULDER_X[1] - M2_SHOULDER_X[0],
+                M2_SHOULDER_OD,
+                facecolor="#718096",
+                edgecolor="#4A5568",
+                alpha=0.85,
+            )
+        )
+        ax.add_patch(
+            patches.Rectangle(
+                (M2_DRUM_X[0], Y_OUT - M2_DRUM_OD / 2),
+                M2_DRUM_X[1] - M2_DRUM_X[0],
+                M2_DRUM_OD,
+                facecolor="#A0AEC0",
+                edgecolor="#4A5568",
+                alpha=0.8,
+                label="M2 导磁背铁飞轮",
+            )
+        )
+        # P14 转子保持架外包络
+        ax.add_patch(
+            patches.Rectangle(
+                (P14_X[0], Y_OUT - P14_OD / 2),
+                P14_X[1] - P14_X[0],
+                P14_OD,
+                fill=False,
+                edgecolor="#ED8936",
+                lw=1.8,
+                label="P14 转子磁铁保持架",
+            )
+        )
+        # P6 定子外环包络
+        ax.add_patch(
+            patches.Rectangle(
+                (P6_STATOR_X[0], Y_OUT - P6_STATOR_R_OUT),
+                P6_STATOR_X[1] - P6_STATOR_X[0],
+                P6_STATOR_R_OUT * 2.0,
+                fill=False,
+                edgecolor="#2B6CB0",
+                lw=1.8,
+                label="P6 定子外环",
+            )
+        )
+
+    # 三轴中心线
+    for y_ax, lbl in [(Y_IN, "输入轴"), (Y_MID, "中间轴"), (Y_OUT, "输出轴")]:
+        ax.axhline(y_ax, color="#A0AEC0", ls="-.", lw=0.8)
+        if show_housing:
+            ax.text(-10, y_ax + 4, lbl, fontsize=8, color="#4A5568")
+
+    # 一级齿轮 P1 / P2
+    for z_t, y_c, col in [(Z1, Y_IN, "#DD6B20"), (Z2, Y_MID, "#38A169")]:
+        da = gear_tip_diameter(z_t)
+        ax.add_patch(
+            patches.Rectangle(
+                (X1_CENTER - B1 / 2, y_c - da / 2),
+                B1,
+                da,
+                facecolor=col,
+                edgecolor="#1A202C",
+                alpha=0.8,
+            )
+        )
+
+    # P3 三联滑移齿轮
+    for z_t, xc0 in zip(P3_TEETH, P3_CENTERS_S0):
+        da = gear_tip_diameter(z_t)
+        ax.add_patch(
+            patches.Rectangle(
+                (xc0 + shift_s - B2 / 2, Y_MID - da / 2),
+                B2,
+                da,
+                facecolor="#E53E3E",
+                edgecolor="#1A202C",
+                alpha=0.75,
+            )
+        )
+
+    # M3 拨叉位置
+    gx0 = P3_GROOVE_X_S0[0] + shift_s + 6.0
+    ax.add_patch(
+        patches.Rectangle(
+            (gx0, Y_MID - 26.0),
+            4.0,
+            52.0,
+            facecolor="#D69E2E",
+            edgecolor="#744210",
+            alpha=0.9,
+        )
+    )
+
+    # P4 输出轴三联齿轮
+    for z_t, xc in zip(P4_TEETH, P4_CENTERS):
+        da = gear_tip_diameter(z_t)
+        ax.add_patch(
+            patches.Rectangle(
+                (xc - B2 / 2, Y_OUT - da / 2),
+                B2,
+                da,
+                facecolor="#319795",
+                edgecolor="#1A202C",
+                alpha=0.75,
+            )
+        )
+
+    ax.set_title(title, fontsize=10, fontweight="bold")
+    ax.set_aspect("equal")
+    ax.grid(True, linestyle=":", alpha=0.5)
+
+
+def render_top_cutaway() -> None:
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei"]
+    plt.rcParams["axes.unicode_minus"] = False
+
+    fig, ax = plt.subplots(figsize=(13, 8), dpi=150)
+    _draw_top_cutaway_ax(ax, 0.0, "主变速箱水平剖面图 (Z = 82.0 mm 轴心平面，1 挡 s = 0)", show_housing=True)
+    ax.set_xlim(-25, 260)
+    ax.set_ylim(-170, 130)
+    ax.set_xlabel("X 轴向坐标 (mm)")
+    ax.set_ylabel("Y 横向坐标 (mm)")
+    plt.tight_layout()
+    plt.savefig(str(IMG_DIR / "assembly_top_cutaway.png"), dpi=150)
+    plt.close(fig)
+
+
+def render_gears_4positions() -> None:
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei"]
+    plt.rcParams["axes.unicode_minus"] = False
+
+    fig, axes = plt.subplots(2, 2, figsize=(14, 10), dpi=150)
+    titles = {
+        "1": "1 挡 (s = 0 mm): P3[35T] <-> P4[35T]",
+        "2": "2 挡 (s = 13 mm): P3[46T] <-> P4[24T]",
+        "3": "3 挡 (s = 26 mm): P3[53T] <-> P4[17T]",
+        "N": "N 空挡 (s = 39 mm): 全脱开无啮合",
+    }
+    for ax, (g_name, s_val) in zip(axes.flat, SHIFT_POSITIONS.items()):
+        _draw_top_cutaway_ax(ax, s_val, titles[g_name], show_housing=False)
+        ax.set_xlim(0, 125)
+        ax.set_ylim(-95, 115)
+        ax.set_xlabel("X (mm)")
+        ax.set_ylabel("Y (mm)")
+
+    fig.suptitle("四挡位滑移齿轮 P3 与输出齿轮 P4 / 拨叉 M3 轴向啮合位置校验", fontsize=13, fontweight="bold")
+    plt.tight_layout()
+    plt.savefig(str(IMG_DIR / "gears_4positions.png"), dpi=150)
+    plt.close(fig)
+
+
+def main() -> int:
+    t0 = time.perf_counter()
+    print("=== [1/3] Checking STL watertightness & Bambu H2D Pro bounding boxes ===")
+    stl_ok, stl_lines = check_stl_watertight_and_bbox()
+    for ln in stl_lines:
+        print(ln)
+
+    print("\n=== [2/3] Checking OpenCASCADE B-Rep interference volumes (1/2/3/N) ===")
+    brep_ok, brep_lines = check_brep_interferences()
+    for ln in brep_lines:
+        print(ln)
+    print(f"  Total B-Rep checks = {len(brep_lines)}")
+
+    print("\n=== [3/3] Rendering 3 verification images ===")
+    render_assembly_iso()
+    render_top_cutaway()
+    render_gears_4positions()
+
+    elapsed = time.perf_counter() - t0
+    print(f"\nVerification finished in {elapsed:.1f}s | STL_OK={stl_ok} | BREP_OK={brep_ok}")
+    sys.stdout.flush()
+    os._exit(0 if (stl_ok and brep_ok) else 1)
+
+
+if __name__ == "__main__":
+    main()
