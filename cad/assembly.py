@@ -41,6 +41,8 @@ from cad.params import (
     M2_SHOULDER_OD,
     M2_SHOULDER_X,
     P3_GROOVE_CENTER_S0,
+    P17_PIN_HOLE_DIA,
+    P17_PIN_YZ,
     PLATE_FRONT_AL_X,
     PLATE_REAR_AL_X,
     ROD_DIA,
@@ -93,8 +95,10 @@ from cad.parts_printed import (
     build_P12_bearing_plate_front_printed,
     build_P13_bearing_plate_rear_printed,
     build_P14_rotor_magnet_cage,
+    build_P14B_magnet_retainer_cap,
     build_P15_coil_bobbin,
     build_P16_winding_jig,
+    build_P17_detent_bar,
     orient_for_print,
 )
 
@@ -168,8 +172,10 @@ def export_all_step_and_stl() -> dict[str, cq.Workplane]:
         "P12_bearing_plate_front_printed": build_P12_bearing_plate_front_printed(),
         "P13_bearing_plate_rear_printed": build_P13_bearing_plate_rear_printed(),
         "P14_rotor_magnet_cage": build_P14_rotor_magnet_cage(),
+        "P14B_magnet_retainer_cap": build_P14B_magnet_retainer_cap(),
         "P15_coil_bobbin": build_P15_coil_bobbin(),
         "P16_winding_jig": build_P16_winding_jig(),
+        "P17_detent_bar": build_P17_detent_bar(),
     }
 
     all_parts: dict[str, cq.Workplane] = {}
@@ -200,8 +206,10 @@ def export_all_step_and_stl() -> dict[str, cq.Workplane]:
             col = cq.Color(0.90, 0.45, 0.15, 1.0)
         elif name in ("P2_gear_Z17_stage1", "P4_output_gear_cluster"):
             col = cq.Color(0.15, 0.65, 0.45, 1.0)
-        elif name == "P14_rotor_magnet_cage":
+        elif name in ("P14_rotor_magnet_cage", "P14B_magnet_retainer_cap"):
             col = cq.Color(0.85, 0.35, 0.20, 1.0)
+        elif name == "P17_detent_bar":
+            col = cq.Color(0.84, 0.25, 0.55, 1.0)
         elif name == "REF_magnets":
             col = cq.Color(0.82, 0.85, 0.90, 1.0)
         elif name == "REF_stator_cores":
@@ -289,7 +297,7 @@ def export_metal_dxf_drawings() -> None:
     dx = math.sqrt(r12**2 - hf**2)
     msp.add_line((cx - dx, hf), (cx + dx, hf), dxfattribs={"layer": "OUTLINE"})
     msp.add_line((cx - dx, -hf), (cx + dx, -hf), dxfattribs={"layer": "OUTLINE"})
-    _add_dxf_text(msp, f"M1 中间滑移轴 (45钢调质) 总长 136.0 mm | 双扁方 {S_MID_FLAT_ACROSS:.1f} h9 / Ø{S_MID_FLAT_DIA:.0f} | 两端 Ø{SHAFT_DIA_STD:.0f} k6", (0.0, 18.0))
+    _add_dxf_text(msp, f"M1 中间滑移轴 (45钢调质) 总长 136.0 mm | 双扁方 {S_MID_FLAT_ACROSS:.1f} h9 / Ø{S_MID_FLAT_DIA:.1f} | 两端 Ø{SHAFT_DIA_STD:.0f} k6", (0.0, 18.0))
     doc.saveas(str(DXF_DIR / "M1_shaft.dxf"))
 
     # 2. M2_flywheel.dxf (正视图 + 阶梯剖视图：Ø56×24 导磁背铁鼓 + Ø26×6 前锁紧台肩)
@@ -343,6 +351,7 @@ def export_metal_dxf_drawings() -> None:
     for y_ax in (Y_IN, Y_MID, Y_OUT):
         msp.add_circle((y_ax, Z_SHAFT), BEARING_BORE_AL / 2.0, dxfattribs={"layer": "OUTLINE"})
     msp.add_circle((Y_ROD, Z_ROD), (ROD_DIA + 0.05) / 2.0, dxfattribs={"layer": "OUTLINE"})
+    msp.add_circle((P17_PIN_YZ[0], P17_PIN_YZ[1]), P17_PIN_HOLE_DIA / 2.0, dxfattribs={"layer": "OUTLINE"})
     for hy, hz in PLATE_M4_HOLES_YZ:
         msp.add_circle((hy, hz), 4.3 / 2.0, dxfattribs={"layer": "OUTLINE"})
     _add_dxf_text(
@@ -373,13 +382,13 @@ def render_metal_blueprint_png() -> None:
     # 1. M1 中间滑移轴
     ax = axes[0, 0]
     style_ax(ax, "M1 中间滑移轴 (45钢调质) — 总长 136.0 mm")
-    for x0, x1, d in [(-8, 20, 10), (20, 116, 12), (116, 128, 10)]:
+    for x0, x1, d in [(-8, S_MID_FLAT_X[0], SHAFT_DIA_STD), (S_MID_FLAT_X[0], S_MID_FLAT_X[1], S_MID_FLAT_DIA), (S_MID_FLAT_X[1], 128, SHAFT_DIA_STD)]:
         ax.add_patch(patches.Rectangle((x0, -d / 2), x1 - x0, d, fill=False, edgecolor="#E6F1FF", lw=1.6))
-    ax.plot([20, 116], [4, 4], color="#7CC6FE", lw=1.1)
-    ax.plot([20, 116], [-4, -4], color="#7CC6FE", lw=1.1)
+    ax.plot([S_MID_FLAT_X[0], S_MID_FLAT_X[1]], [S_MID_FLAT_ACROSS / 2.0, S_MID_FLAT_ACROSS / 2.0], color="#7CC6FE", lw=1.1)
+    ax.plot([S_MID_FLAT_X[0], S_MID_FLAT_X[1]], [-S_MID_FLAT_ACROSS / 2.0, -S_MID_FLAT_ACROSS / 2.0], color="#7CC6FE", lw=1.1)
     ax.axhline(0, color="#FF6B6B", ls="-.", lw=0.8)
     ax.annotate("Ø10 k6", xy=(6, 5), xytext=(0, 11), color="#FFD166", fontsize=9, arrowprops=dict(arrowstyle="->", color="#FFD166"))
-    ax.annotate(f"Ø{S_MID_FLAT_DIA:.0f} / 双扁方 {S_MID_FLAT_ACROSS:.1f} h9", xy=(68, 6), xytext=(42, 12), color="#FFD166", fontsize=9, arrowprops=dict(arrowstyle="->", color="#FFD166"))
+    ax.annotate(f"Ø{S_MID_FLAT_DIA:.1f} / 双扁方 {S_MID_FLAT_ACROSS:.1f} h9", xy=(68, S_MID_FLAT_DIA / 2.0), xytext=(42, 12), color="#FFD166", fontsize=9, arrowprops=dict(arrowstyle="->", color="#FFD166"))
     ax.set_xlim(-18, 138)
     ax.set_ylim(-20, 22)
 
@@ -421,6 +430,7 @@ def render_metal_blueprint_png() -> None:
         ax.add_patch(patches.Circle((y_ax, Z_SHAFT), BEARING_BORE_AL / 2, fill=False, edgecolor="#7CC6FE", lw=1.5))
         ax.text(y_ax, Z_SHAFT - 26, lbl, color="#9EE493", fontsize=8, ha="center")
     ax.add_patch(patches.Circle((Y_ROD, Z_ROD), ROD_DIA / 2, fill=False, edgecolor="#FFD166", lw=1.4))
+    ax.add_patch(patches.Circle((P17_PIN_YZ[0], P17_PIN_YZ[1]), P17_PIN_HOLE_DIA / 2, fill=False, edgecolor="#FF6B6B", lw=1.2))
     for hy, hz in PLATE_M4_HOLES_YZ:
         ax.add_patch(patches.Circle((hy, hz), 2.15, fill=False, edgecolor="#8FB3D9", lw=1.0))
     ax.annotate("", xy=(Y_MID, Z_SHAFT + 22), xytext=(Y_IN, Z_SHAFT + 22), arrowprops=dict(arrowstyle="<->", color="#FFD166"))

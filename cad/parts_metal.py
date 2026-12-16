@@ -46,6 +46,11 @@ from cad.params import (
     MAGNET_WIDTH,
     MAGNET_X,
     P3_GROOVE_CENTER_S0,
+    P7_HOLE_DIA,
+    P7_HOLE_XS,
+    P7_HOLE_YS,
+    P17_PIN_HOLE_DIA,
+    P17_PIN_YZ,
     PLATE_FRONT_AL_X,
     PLATE_REAR_AL_X,
     ROD_DIA,
@@ -100,7 +105,7 @@ def _extrude_x_cylinder(x0: float, x1: float, y: float, z: float, dia: float) ->
 
 
 def build_M1_intermediate_sliding_shaft() -> cq.Workplane:
-    """M1: Ø12 对称双扁方 (8.0 mm) 阶梯滑移轴，两端 Ø10 轴承颈及卡簧槽。"""
+    """M1: Ø13.5 对称双扁方 (10.2 mm) 阶梯滑移轴，两端 Ø10 轴承颈及卡簧槽。"""
     x_front = BEARING_FRONT_X[0]   # -8.0
     x_rear = BEARING_REAR_X[1]     # 128.0
     flat_x0, flat_x1 = S_MID_FLAT_X  # (20.0, 116.0)
@@ -286,6 +291,10 @@ def _build_bearing_plate(x_span: tuple[float, float]) -> cq.Workplane:
     rod_hole = _extrude_x_cylinder(x0 - 0.5, x1 + 0.5, Y_ROD, Z_ROD, ROD_DIA + 0.05)
     plate = plate.cut(rod_hole)
 
+    # P17 定位条 Ø4.2 mm 定位销孔 (Y = 18.0, Z = 145.0)
+    p17_hole = _extrude_x_cylinder(x0 - 0.5, x1 + 0.5, P17_PIN_YZ[0], P17_PIN_YZ[1], P17_PIN_HOLE_DIA)
+    plate = plate.cut(p17_hole)
+
     # M4 紧固过孔 Ø4.3 mm
     for hy, hz in PLATE_M4_HOLES_YZ:
         mh = _extrude_x_cylinder(x0 - 0.5, x1 + 0.5, hy, hz, 4.3)
@@ -387,15 +396,14 @@ def build_REF_acrylic_lid() -> cq.Workplane:
     )
     lid = lid.cut(slot_rect).cut(slot_end1).cut(slot_end2)
 
-    # 与 P7 压条紧固螺丝完全对齐的 4 × Ø3.4 mm 过孔 (X ∈ {41.0, 107.0}, Y ∈ {-13.0, +13.0})
-    p7_x0, p7_x1 = 36.0, 112.0
-    for hx in (p7_x0 + 5.0, p7_x1 - 5.0):
-        for hy in (Y_ROD - 13.0, Y_ROD + 13.0):
+    # 与 P7 压条紧固螺丝完全对齐的 4 × Ø3.4 mm 过孔 (X ∈ {39.0, 103.5}, Y ∈ {-16.5, +16.5})
+    for hx in P7_HOLE_XS:
+        for hy in P7_HOLE_YS:
             p7_hole = (
                 cq.Workplane("XY")
                 .workplane(offset=z_bot - 0.5)
                 .center(hx, hy)
-                .circle(3.4 / 2.0)
+                .circle(P7_HOLE_DIA / 2.0)
                 .extrude(ACRYLIC_WINDOW_T + 1.0)
             )
             lid = lid.cut(p7_hole)

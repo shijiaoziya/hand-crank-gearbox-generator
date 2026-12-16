@@ -49,10 +49,11 @@ S_IN_FRONT_X: float = -38.0          # 前端伸出至 X=-38.0 装手摇曲柄
 S_IN_REAR_X: float = 128.0
 
 # 中间滑移轴 S_mid（金属件 M1）
-S_MID_FLAT_DIA: float = 12.0         # 中间段外圆 Ø12
-S_MID_FLAT_ACROSS: float = 8.0       # 对称双扁方跨距 8.0 mm
-S_MID_FLAT_X: tuple[float, float] = (20.0, 116.0)       # 双扁方覆括区间
-P3_BORE_ACROSS: float = 8.3          # 滑移齿轮双扁方孔跨距（单边 0.15 mm 滑移间隙）
+S_MID_FLAT_DIA: float = 13.5         # 中间段外圆 Ø13.5
+S_MID_FLAT_ACROSS: float = 10.2      # 对称双扁方跨距 10.2 mm（> Ø10.0 轴承位）
+S_MID_FLAT_X: tuple[float, float] = (24.0, 116.0)       # 双扁方覆括区间（仍低于 P3 X=25.0 1.0 mm）
+P3_BORE_DIA: float = 13.8            # 滑移齿轮双扁方外圆孔径 Ø13.8 mm
+P3_BORE_ACROSS: float = 10.5         # 滑移齿轮双扁方孔跨距（10.5 > Ø10.0 轴承位，可无阻穿过两头轴端）
 
 # 输出轴 S_out 及后端自制 12 极 9 槽三相径向磁通发电机
 X_GEN: float = 158.0                 # 发电机磁路轴向中心
@@ -81,12 +82,16 @@ MAGNET_THICK: float = 5.0                               # 径向厚 5.0 mm
 MAGNET_R_IN: float = 28.0
 MAGNET_R_OUT: float = 33.0
 
-# P14_rotor_magnet_cage（3D 打印 12 极转子磁铁保持架）
+# P14_rotor_magnet_cage（3D 打印 12 极转子磁铁保持架）与 P14B_magnet_retainer_cap（后端压盖圆环）
 P14_X: tuple[float, float] = (146.0, 170.0)
 P14_BORE_ID: float = 56.3                               # 套在 M2 外圆（留 0.15 mm 单边装配间隙）
 P14_OD: float = 67.6                                    # 外径 Ø67.6 mm (R = 33.8 mm)
-P14_SLOT_SIZE: tuple[float, float, float] = (20.4, 10.3, 5.2)  # 12 个向内贯通磁铁槽
-P14_END_RIM_W: float = 2.0                              # 两端 2 mm 限位挡边
+P14_SLOT_SIZE: tuple[float, float, float] = (20.4, 10.3, 5.2)  # 12 个后端开口轴向滑槽
+P14_END_RIM_W: float = 2.0                              # 前端 2 mm 限位挡边
+P14B_X: tuple[float, float] = (170.2, 172.7)            # 后端压盖圆环（厚 2.5 mm）
+P14B_ID: float = 12.0                                   # 内孔 Ø12.0 mm（避让 Ø10 输出轴）
+P14B_HOLE_R: float = 30.8                               # 3 × M3 压盖螺钉分布半径 R=30.8 mm
+P14B_HOLE_ANGLES: tuple[float, float, float] = (15.0, 135.0, 255.0)
 
 # REF_stator_cores（9 根现货 Ø10 × 30 mm 45 钢/碳钢圆柱销铁芯，每 40° 一根）
 GEN_NUM_SLOTS: int = 9
@@ -119,8 +124,8 @@ P6A_FLANGE_HOLES_YZ: list[tuple[float, float]] = [
 
 P6_STATOR_X: tuple[float, float] = (138.0, 178.0)
 P6_STATOR_R_IN: float = 57.5
-P6_STATOR_R_OUT: float = 70.0                           # Ø140.0 mm，底部延伸支撑脚至 Z = 0.0
-P6_CORE_SOCKET_DIA: float = 10.2                        # 9 个径向 Ø10.2 mm 铁芯插槽 (R ∈ [57.5, 65.5]，配 M3 锁紧孔)
+P6_STATOR_R_OUT: float = 72.0                           # Ø144.0 mm，实壁厚 6.5 mm，底部延伸支撑脚至 Z = 0.0
+P6_CORE_SOCKET_DIA: float = 10.2                        # 9 个径向 Ø10.2 mm 铁芯插槽 (R ∈ [57.5, 65.5]，配 M3 热熔锁紧孔)
 P6_CORE_SOCKET_R: tuple[float, float] = (57.5, 65.5)
 
 P6B_X: tuple[float, float] = (132.0, 184.0)
@@ -193,6 +198,18 @@ FORK_M3_HOLE_PRINT: float = 3.4      # 3D 打印拨叉 P11 顶部 M3 安装孔�
 ROD_HOLE_PRINT: float = ROD_DIA + 0.20  # 3D 打印端板 P12/P13 Ø6 导杆孔（Ø6.20 mm）
 M4_THROUGH_HOLE_PRINT: float = 4.3   # 3D 打印端板 P12/P13 M4 过孔（Ø4.3 mm）
 
+# P17_detent_bar（4 挡定位条，位于 +Y 侧与 P8 钢珠配合）
+P17_X: tuple[float, float] = (0.2, 119.8)
+P17_Y: tuple[float, float] = (14.0, 22.0)
+P17_Z: tuple[float, float] = (141.0, 149.0)
+P17_PIN_YZ: tuple[float, float] = (18.0, 145.0)
+P17_PIN_DIA: float = 4.0
+P17_PIN_LEN: float = 3.5
+P17_PIN_HOLE_DIA: float = 4.2
+P17_DETENT_XS: tuple[float, float, float, float] = (56.0, 69.0, 82.0, 95.0)
+P17_DETENT_DIA: float = 4.6
+P17_DETENT_DEPTH: float = 2.0
+
 # 主箱体外部包络（适配拓竹 H2D Pro 300×320×325 mm 打印平台）
 # v1.1.0: P5 拆分为 P5A (U形主体 X∈[-4,124]) + P5B (前壁 X∈[-12,-4]) + P5C (后壁 X∈[124,132])
 # HOUSING_Y 向外各加厚 4.0 mm 至 (-162.0, 123.0)，内腔 Y∈[-152.0, 113.0] 保持不变，左右侧壁厚 10.0 mm
@@ -213,11 +230,25 @@ P5_JOINT_CBORE_DIA: float = 7.6                         # Ø7.6×3.0 mm 沉头�
 P5_JOINT_CBORE_DEPTH: float = 3.0
 P5_JOINT_THROUGH_DIA: float = 4.4
 
-# 顶部透明亚克力观察窗
+# 顶部透明亚克力观察窗与 P7 换挡导槽压条
 ACRYLIC_WINDOW_L: float = 240.0
 ACRYLIC_WINDOW_W: float = 124.0
 ACRYLIC_WINDOW_T: float = 3.0
 ACRYLIC_HOLE_DIA: float = 3.5        # 4 角 Ø3.5 mm 沉头孔
+
+P7_X: tuple[float, float] = (34.0, 110.0)
+P7_WIDTH: float = 42.0               # Y ∈ [-21.0, +21.0]
+P7_HEIGHT: float = 7.0               # Z ∈ [158.0, 165.0]
+P7_HOLE_XS: tuple[float, float] = (39.0, 103.5)
+P7_HOLE_YS: tuple[float, float] = (-16.5, 16.5)
+P7_HOLE_DIA: float = 3.4             # 4 × Ø3.4 mm M3 过孔
+P7_CBORE_DIA: float = 6.5            # 顶面 Ø6.5 × 2.5 mm 沉头让位孔（夹持厚 7.5 mm，适配 M3×12）
+P7_CBORE_DEPTH: float = 2.5
+
+# P2 一级从动小齿轮轮毂与 P9 手摇手柄
+P2_HUB_DIA: float = 25.0
+P2_HUB_LEN: float = 7.5              # X ∈ [16.0, 23.5]，两侧轴向壁厚 (7.5-4.2)/2 = 1.65 mm
+P9_HANDLE_LEN: float = 90.0          # X ∈ [-128.0, -38.0]，M8×110 末端位于 X=-18.0 (距 P5B 挡边留 3.0 mm)
 
 # 热熔螺母预留孔径
 HEAT_INSERT_M3_DIA: float = 4.2

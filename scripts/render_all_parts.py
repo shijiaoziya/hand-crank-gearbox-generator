@@ -69,9 +69,11 @@ PRINTED_PARTS: list[tuple[str, str, int, np.ndarray]] = [
     ("P11_shift_fork_printed", "3D打印换挡拨叉 (替代M3)", 1, C_HOUSING),
     ("P12_bearing_plate_front_printed", "3D打印前轴承基准板 (替代M4A)", 1, C_HOUSING),
     ("P13_bearing_plate_rear_printed", "3D打印后轴承基准板 (替代M4B)", 1, C_HOUSING),
-    ("P14_rotor_magnet_cage", "12极转子磁铁保持架", 1, C_GEN),
+    ("P14_rotor_magnet_cage", "12极转子磁铁保持架 (后端开口槽)", 1, C_GEN),
+    ("P14B_magnet_retainer_cap", "转子磁铁后端压盖圆环 (3×M3)", 1, C_GEN),
     ("P15_coil_bobbin", "工字绕线骨架 (9槽专用)", 9, C_GEN),
     ("P16_winding_jig", "手电钻快速绕线工装", 1, C_MECH),
+    ("P17_detent_bar", "4挡钢珠定位条 (1/2/3/N)", 1, C_MECH),
 ]
 
 # 5 个金属加工件元数据：(名称, 中文名, 需求说明, 构建函数, 金属色RGB)
@@ -388,14 +390,14 @@ def main() -> int:
     build_catalog_grid(
         image_paths=printed_paths,
         out_path=CATALOG_PRINTED_PATH,
-        cols=7,
-        rows=3,
-        header_title="拓竹 H2D Pro 全套 3D 打印件图鉴 (20 种 STL / 共 28 个实体件)",
-        header_subtitle="三挡+空挡手摇发电变速箱 · P1–P16 全部打印件 · 橙=齿轮  蓝=箱体/基准板  青=换挡/曲柄/工装  靛=发电机骨架",
+        cols=6,
+        rows=4,
+        header_title="拓竹 H2D Pro 全套 3D 打印件图鉴 (22 种 STL / 共 30 个实体件)",
+        header_subtitle="三挡+空挡手摇发电变速箱 · P1–P17 全部打印件 · 橙=齿轮  蓝=箱体/基准板  青=换挡/曲柄/工装  靛=发电机骨架",
         summary_lines=[
             "• 平台要求：Bambu Lab H2D Pro (300×320×325 mm)",
             "• 关键必打数量：P15_coil_bobbin 需打印 9 个，其余各 1 个",
-            "• 公差先行：先打 P10 校准卡验证 Ø26.15 轴承孔与 8.3 扁方槽",
+            "• 公差先行：先打 P10 校准卡验证 Ø26.15 轴承孔与 10.5 扁方槽",
             "• 黄金懒人高分组合：P11/P12/P13 默认替代金属件 M3/M4",
             "• 整盘工程：output/3mf/bambu_h2d_pro_all_printed.3mf",
             "• 详细切片参数见：docs/02_拓竹H2D_Pro打印与切片指南.md",
@@ -427,7 +429,7 @@ def main() -> int:
         header_subtitle="黄金懒人高分组合：必做 M1 + M2 核心 2 件；M3/M4 为可选金属升级件（默认可由 3D 打印 P11/P12/P13 替代）",
         summary_lines=[
             "• 必做核心 2 件：",
-            "  1) M1 中间滑移双扁方轴 (45钢车+铣, Ø12/8.0mm扁方)",
+            "  1) M1 中间滑移双扁方轴 (45钢车+铣, Ø13.5/10.2mm扁方)",
             "  2) M2 导磁背铁飞轮 (45钢车+钻攻, Ø56×24+Ø26×6)",
             "• 可选升级件 (若机床空余可加工)：",
             "  3) M3 线切割拨叉 / M4A·M4B 6061铝基准板",
@@ -437,7 +439,7 @@ def main() -> int:
     print(f"  [OK] 金属件总览图鉴 -> {CATALOG_METAL_PATH}")
 
     elapsed = time.perf_counter() - t0
-    print(f"\n全部 25 张单件图 + 2 张总览图鉴生成完成，总耗时: {elapsed:.2f} s")
+    print(f"\n全部 27 张单件图 + 2 张总览图鉴生成完成，总耗时: {elapsed:.2f} s")
     return 0
 
 

@@ -27,9 +27,11 @@ import trimesh
 
 from cad.gears import gear_pitch_diameter, gear_tip_diameter
 from cad.params import (
+    ACRYLIC_WINDOW_T,
     B1,
     B2,
     GEN_NUM_SLOTS,
+    HEAT_INSERT_M3_DIA,
     HOUSING_X,
     HOUSING_Y,
     HOUSING_Z,
@@ -37,6 +39,9 @@ from cad.params import (
     M2_DRUM_X,
     M2_SHOULDER_OD,
     M2_SHOULDER_X,
+    P2_HUB_LEN,
+    P3_BORE_ACROSS,
+    P3_BORE_DIA,
     P3_CENTERS_S0,
     P3_GROOVE_X_S0,
     P3_TEETH,
@@ -46,24 +51,41 @@ from cad.params import (
     P6B_Y,
     P6_STATOR_R_OUT,
     P6_STATOR_X,
+    P7_HOLE_XS,
+    P7_HOLE_YS,
     P14_OD,
     P14_X,
+    P14B_ID,
+    P14B_X,
+    P17_X,
+    P17_Y,
+    P17_Z,
+    ROD_DIA,
+    S_MID_FLAT_ACROSS,
+    S_MID_FLAT_DIA,
+    S_MID_FLAT_X,
+    SHAFT_DIA_STD,
     SHIFT_POSITIONS,
     X1_CENTER,
     Y_IN,
     Y_MID,
     Y_OUT,
+    Y_ROD,
     Z1,
     Z2,
+    Z_ROD,
     Z_SHAFT,
 )
 from cad.parts_metal import (
+    build_M1_intermediate_sliding_shaft,
     build_M2_rotor_yoke_flywheel,
     build_M3_shift_fork,
     build_M4_bearing_plate_front,
     build_M4_bearing_plate_rear,
     build_REF_acrylic_lid,
+    build_REF_input_shaft,
     build_REF_magnets,
+    build_REF_output_shaft,
     build_REF_shift_rod,
     build_REF_stator_cores,
 )
@@ -79,11 +101,15 @@ from cad.parts_printed import (
     build_P6B_electronics_console,
     build_P7_shift_gate_top_rail,
     build_P8_shift_slider_and_lever,
+    build_P9_crank_arm,
+    build_P9_crank_handle,
     build_P11_shift_fork_printed,
     build_P12_bearing_plate_front_printed,
     build_P13_bearing_plate_rear_printed,
     build_P14_rotor_magnet_cage,
+    build_P14B_magnet_retainer_cap,
     build_P15_coil_bobbin,
+    build_P17_detent_bar,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -100,8 +126,8 @@ def check_stl_watertight_and_bbox() -> tuple[bool, list[str]]:
     if not stl_files:
         return False, ["未找到任何 STL 文件，请先运行 cad/assembly.py"]
 
-    all_ok = len(stl_files) == 20
-    lines: list[str] = [f"  STL count = {len(stl_files)} (expected 20)"]
+    all_ok = len(stl_files) == 22
+    lines: list[str] = [f"  STL count = {len(stl_files)} (expected 22)"]
     for p in stl_files:
         mesh = trimesh.load_mesh(str(p))
         wt = bool(mesh.is_watertight)
@@ -143,15 +169,22 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
     p6a = build_P6A_stator_ring()
     p6b = build_P6B_electronics_console()
     p7 = build_P7_shift_gate_top_rail()
+    p8_0 = build_P8_shift_slider_and_lever(0.0)
+    p9_arm = build_P9_crank_arm()
+    m1 = build_M1_intermediate_sliding_shaft()
     m2 = build_M2_rotor_yoke_flywheel()
     m4_f = build_M4_bearing_plate_front()
     m4_r = build_M4_bearing_plate_rear()
     p12_f = build_P12_bearing_plate_front_printed()
     p13_r = build_P13_bearing_plate_rear_printed()
     p14 = build_P14_rotor_magnet_cage()
+    p14b = build_P14B_magnet_retainer_cap()
+    p17 = build_P17_detent_bar()
     p15_list = [build_P15_coil_bobbin(angle_deg=i * (360.0 / GEN_NUM_SLOTS)) for i in range(GEN_NUM_SLOTS)]
     p15_all = cq.Workplane("XY").newObject([cq.Compound.makeCompound([b.val() for b in p15_list])])
     rod = build_REF_shift_rod()
+    in_shaft = build_REF_input_shaft()
+    out_shaft = build_REF_output_shaft()
     acrylic = build_REF_acrylic_lid()
     ref_magnets = build_REF_magnets()
     ref_cores = build_REF_stator_cores()
@@ -199,6 +232,23 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
         ("GEN: P15 vs P6A", p15_all, p6a),
         ("GEN: M2 vs P6A", m2, p6a),
         ("GEN: M2 vs P5C", m2, p5c),
+        ("GEN: P14B vs P14", p14b, p14),
+        ("GEN: P14B vs M2", p14b, m2),
+        ("GEN: P14B vs REF_magnets", p14b, ref_magnets),
+        ("GEN: P14B vs REF_output_shaft", p14b, out_shaft),
+        ("GEN: P14B vs P6A", p14b, p6a),
+        ("DFA: P17 vs P12_front", p17, p12_f),
+        ("DFA: P17 vs P13_rear", p17, p13_r),
+        ("DFA: P17 vs M4_front", p17, m4_f),
+        ("DFA: P17 vs M4_rear", p17, m4_r),
+        ("DFA: P17 vs P5A", p17, p5a),
+        ("DFA: P17 vs P7", p17, p7),
+        ("DFA: P17 vs Rod", p17, rod),
+        ("DFA: P9_arm vs REF_input_shaft", p9_arm, in_shaft),
+        ("DFA: P9_arm vs P5B", p9_arm, p5b),
+        ("DFA: M1 vs P2", m1, p2),
+        ("DFA: M1 vs P12_front", m1, p12_f),
+        ("DFA: M1 vs P13_rear", m1, p13_r),
     ]
     for label, sa, sb in static_pairs:
         vol = brep_intersect_vol(sa, sb)
@@ -234,6 +284,10 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
             (f"G{gear_name}(s={s_val:.0f}) P3 vs M4_rear", p3, m4_r),
             (f"G{gear_name}(s={s_val:.0f}) P8 vs P7", p8, p7),
             (f"G{gear_name}(s={s_val:.0f}) REF_acrylic vs P8", acrylic, p8),
+            (f"G{gear_name}(s={s_val:.0f}) P3 vs M1", p3, m1),
+            (f"G{gear_name}(s={s_val:.0f}) P8 vs M3", p8, m3),
+            (f"G{gear_name}(s={s_val:.0f}) P8 vs P11", p8, p11),
+            (f"G{gear_name}(s={s_val:.0f}) P8 vs P17", p8, p17),
         ]
         for label, sa, sb in dyn_pairs:
             vol = brep_intersect_vol(sa, sb)
@@ -242,6 +296,175 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
                 all_ok = False
             lines.append(f"  [GEAR {gear_name}] {label:<28s} vol = {vol:.6f} mm^3  ({'PASS' if ok else 'FAIL'})")
 
+    return all_ok, lines
+
+
+def check_dfa_assertions() -> tuple[bool, list[str]]:
+    """v1.2.0 自动化 DFA 物理可装配性断言（DFA-1 ~ DFA-8）。"""
+    results: list[tuple[str, bool, str]] = []
+
+    # DFA-1: M1 双扁方跨距与 P3 孔跨距均大于 Ø10 轴承位，且 P3 全行程落于扁方区间
+    p3_s0_min = P3_CENTERS_S0[0] - B2 / 2.0
+    p3_sn_max = P3_CENTERS_S0[-1] + SHIFT_POSITIONS["N"] + B2 / 2.0
+    dfa1 = (
+        P3_BORE_ACROSS > SHAFT_DIA_STD
+        and S_MID_FLAT_ACROSS > SHAFT_DIA_STD
+        and P3_BORE_DIA > S_MID_FLAT_DIA
+        and p3_s0_min >= S_MID_FLAT_X[0]
+        and p3_sn_max <= S_MID_FLAT_X[1]
+    )
+    results.append((
+        "DFA-1 (M1+P3 轴端穿装)",
+        dfa1,
+        f"P3_across={P3_BORE_ACROSS}>{SHAFT_DIA_STD}, P3_dia={P3_BORE_DIA}>{S_MID_FLAT_DIA}, P3_span=[{p3_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_FLAT_X}",
+    ))
+
+    # DFA-2: P8 底部 -X 下垂耳片 Z∈[132,139] 与 M3/P11 水平同轴
+    p8_0 = build_P8_shift_slider_and_lever(0.0)
+    bb_p8 = p8_0.val().BoundingBox()
+    dfa2 = bb_p8.zmin <= 132.05 and bb_p8.xmin <= 56.0 - 9.8 + 0.05
+    results.append((
+        "DFA-2 (P8+M3/P11 水平同轴)",
+        dfa2,
+        f"P8 zmin={bb_p8.zmin:.2f} (<=132.0), xmin={bb_p8.xmin:.2f} (<=46.2)",
+    ))
+
+    # DFA-3: P5A 亚克力四角支撑台与 4×M3 热熔孔（用探针实体校验支撑台 Z∈[149.5,155.0] 实壁存在）
+    p5a = build_P5A_housing_u_body()
+    corner_ok = True
+    for cx in (6.0, 114.0):
+        for cy in (-131.5, 92.5):
+            # 在孔周 R=4.0 处取环柱探针，校验支撑台实壁存在
+            probe = (
+                cq.Workplane("XY")
+                .workplane(offset=150.0)
+                .center(cx, cy)
+                .circle(4.5)
+                .circle(2.5)
+                .extrude(4.5)
+            )
+            if brep_intersect_vol(p5a, probe) < 10.0:
+                corner_ok = False
+    results.append((
+        "DFA-3 (P5A 亚克力四角支撑台)",
+        corner_ok,
+        "4 corners at (6/114, -131.5/+92.5) Z∈[149.5,155.0] verified",
+    ))
+
+    # DFA-4: P14 后端开口滑槽 + P14B 后端压盖圆环
+    p14 = build_P14_rotor_magnet_cage()
+    p14b = build_P14B_magnet_retainer_cap()
+    # 探针在 0° 磁铁槽后端开口 (X∈[168.5, 170.0], R=30.5) 处应无实体
+    slot_probe = (
+        cq.Workplane("YZ")
+        .workplane(offset=168.5)
+        .center(Y_OUT + 30.5, Z_SHAFT)
+        .rect(2.0, 4.0)
+        .extrude(1.4)
+    )
+    open_vol = brep_intersect_vol(p14, slot_probe)
+    bb_14b = p14b.val().BoundingBox()
+    dfa4 = (
+        open_vol <= VOL_TOL
+        and abs(bb_14b.xmin - P14B_X[0]) < 0.05
+        and abs(bb_14b.xmax - P14B_X[1]) < 0.05
+        and P14B_ID > SHAFT_DIA_STD
+    )
+    results.append((
+        "DFA-4 (P14 开口槽 + P14B 压盖)",
+        dfa4,
+        f"open_slot_vol={open_vol:.4f}, P14B_X=[{bb_14b.xmin:.2f},{bb_14b.xmax:.2f}], ID={P14B_ID}>{SHAFT_DIA_STD}",
+    ))
+
+    # DFA-5: P1/P2/P4 M4 顶丝轮毂与 P9 开口抱紧夹头
+    p2 = build_P2_gear_Z17_stage1()
+    bb_p2 = p2.val().BoundingBox()
+    p9_arm = build_P9_crank_arm()
+    bb_p9 = p9_arm.val().BoundingBox()
+    dfa5 = (
+        bb_p2.xmax <= S_MID_FLAT_X[0] + 0.05
+        and bb_p9.zmin <= 61.05
+        and bb_p9.xmin >= -38.05
+    )
+    results.append((
+        "DFA-5 (M4顶丝 + P9开口抱紧)",
+        dfa5,
+        f"P2 xmax={bb_p2.xmax:.2f}<={S_MID_FLAT_X[0]}, P9 zmin={bb_p9.zmin:.2f}<=61.0",
+    ))
+
+    # DFA-6: P8 钢珠盲孔留 0.9 mm 实壁 (Y∈[3.1, 4.0]) + P17 4挡定位条
+    wall_probe = (
+        cq.Workplane("XZ")
+        .workplane(offset=-(Y_ROD + 3.95))
+        .center(56.0, Z_ROD)
+        .circle(2.2)
+        .extrude(0.8)  # Y ∈ [3.15, 3.95]
+    )
+    wall_vol = brep_intersect_vol(p8_0, wall_probe)
+    expected_wall_vol = np.pi * (2.2**2) * 0.8
+    p17 = build_P17_detent_bar()
+    bb_17 = p17.val().BoundingBox()
+    dfa6 = (
+        abs(wall_vol - expected_wall_vol) < 0.5
+        and bb_17.xmin <= -3.25
+        and bb_17.xmax >= 123.25
+        and P17_Y[0] - 13.0 >= 1.0
+    )
+    results.append((
+        "DFA-6 (P8 实壁 + P17 定位条)",
+        dfa6,
+        f"P8_wall_vol={wall_vol:.2f}/{expected_wall_vol:.2f}, P17_X=[{bb_17.xmin:.2f},{bb_17.xmax:.2f}], gap_to_P8={P17_Y[0]-13.0:.1f}",
+    ))
+
+    # DFA-7: P6A 外环 R=72.0 (实壁厚 6.5 mm >= 6.0) 与 P6B 净空 >= 4.0 mm
+    wall_t = P6_STATOR_R_OUT - 65.5
+    gap_p6a_p6b = (Y_OUT - P6_STATOR_R_OUT) - P6B_Y[1]
+    dfa7 = wall_t >= 6.5 - 1e-6 and gap_p6a_p6b >= 4.0 - 1e-6 and HEAT_INSERT_M3_DIA == 4.2
+    results.append((
+        "DFA-7 (P6A 外环增厚+M3孔)",
+        dfa7,
+        f"P6_R_out={P6_STATOR_R_OUT}, wall_t={wall_t:.1f}mm, gap_P6B={gap_p6a_p6b:.1f}mm",
+    ))
+
+    # DFA-8: 第2轮装机审查门禁 (M3 螺母 vs P5A/P8 零干涉, M8×110 vs P5B 挡边 >= 3.0 mm, P2 轮毂单侧壁厚 >= 1.4 mm)
+    nut_z0 = HOUSING_Z[1] - ACRYLIC_WINDOW_T - 2.4  # 152.6 mm
+    nuts_list = []
+    for hx in P7_HOLE_XS:
+        for hy in P7_HOLE_YS:
+            nut = (
+                cq.Workplane("XY")
+                .workplane(offset=nut_z0)
+                .center(hx, hy)
+                .polygon(6, 6.01)
+                .extrude(2.4)
+            )
+            nuts_list.append(nut.val())
+    m3_nuts = cq.Workplane("XY").newObject([cq.Compound.makeCompound(nuts_list)])
+    vol_nuts_p5a = brep_intersect_vol(m3_nuts, p5a)
+    vol_nuts_p8_max = max(
+        brep_intersect_vol(m3_nuts, build_P8_shift_slider_and_lever(s_val))
+        for s_val in SHIFT_POSITIONS.values()
+    )
+    bb_handle = build_P9_crank_handle().val().BoundingBox()
+    bb_p5b = build_P5B_housing_front_wall().val().BoundingBox()
+    bolt_end_x = bb_handle.xmin + 110.0
+    gap_m8_p5b = bb_p5b.xmin - bolt_end_x
+    p2_wall_side = (P2_HUB_LEN - HEAT_INSERT_M3_DIA) / 2.0
+    dfa8 = (
+        vol_nuts_p5a <= VOL_TOL
+        and vol_nuts_p8_max <= VOL_TOL
+        and gap_m8_p5b >= 3.0 - 1e-6
+        and p2_wall_side >= 1.4 - 1e-6
+        and bb_p2.xmax <= S_MID_FLAT_X[0] + 0.05
+    )
+    results.append((
+        "DFA-8 (P7螺母+M8净空+P2壁厚)",
+        dfa8,
+        f"Nuts_P5A={vol_nuts_p5a:.6f}, Nuts_P8_max={vol_nuts_p8_max:.6f} mm^3, M8_gap_P5B={gap_m8_p5b:.2f}mm, P2_wall={p2_wall_side:.2f}mm",
+    ))
+
+    all_ok = all(ok for _, ok, _ in results)
+    lines = [f"  [{('PASS' if ok else 'FAIL')}] {name:<26s} | {desc}" for name, ok, desc in results]
     return all_ok, lines
 
 
@@ -279,6 +502,8 @@ def render_assembly_iso() -> None:
         (build_P4_output_gear_cluster(), "#319795", 0.85, 0.8),
         (build_M2_rotor_yoke_flywheel(), "#718096", 0.90, 0.8),
         (build_P14_rotor_magnet_cage(), "#ED8936", 0.75, 0.8),
+        (build_P14B_magnet_retainer_cap(), "#C05621", 0.85, 0.8),
+        (build_P17_detent_bar(), "#B83280", 0.90, 0.8),
         (build_REF_magnets(), "#CBD5E0", 0.95, 0.8),
         (build_REF_stator_cores(), "#2D3748", 0.95, 0.8),
         (p15_all, "#ECC94B", 0.85, 0.8),
@@ -500,15 +725,20 @@ def main() -> int:
         print(ln)
     print(f"  Total B-Rep checks = {len(brep_lines)}")
 
-    print("\n=== [3/3] Rendering 3 verification images ===")
+    print("\n=== [3/4] Checking v1.2.0 DFA Assertions (DFA-1 ~ DFA-8) ===")
+    dfa_ok, dfa_lines = check_dfa_assertions()
+    for ln in dfa_lines:
+        print(ln)
+
+    print("\n=== [4/4] Rendering 3 verification images ===")
     render_assembly_iso()
     render_top_cutaway()
     render_gears_4positions()
 
     elapsed = time.perf_counter() - t0
-    print(f"\nVerification finished in {elapsed:.1f}s | STL_OK={stl_ok} | BREP_OK={brep_ok}")
+    print(f"\nVerification finished in {elapsed:.1f}s | STL_OK={stl_ok} | BREP_OK={brep_ok} | DFA_OK={dfa_ok}")
     sys.stdout.flush()
-    os._exit(0 if (stl_ok and brep_ok) else 1)
+    os._exit(0 if (stl_ok and brep_ok and dfa_ok) else 1)
 
 
 if __name__ == "__main__":
