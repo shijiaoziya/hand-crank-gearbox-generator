@@ -79,8 +79,11 @@ from cad.parts_printed import (
     build_P2_gear_Z17_stage1,
     build_P3_triple_sliding_cluster,
     build_P4_output_gear_cluster,
-    build_P5_main_housing,
-    build_P6_stator_housing_and_console,
+    build_P5A_housing_u_body,
+    build_P5B_housing_front_wall,
+    build_P5C_housing_rear_wall,
+    build_P6A_stator_ring,
+    build_P6B_electronics_console,
     build_P7_shift_gate_top_rail,
     build_P8_shift_slider_and_lever,
     build_P9_crank_arm,
@@ -107,13 +110,19 @@ for d in (STEP_DIR, STL_DIR, THREEMF_DIR, DXF_DIR, IMG_DIR):
 
 
 def cleanup_legacy_outputs() -> None:
-    """清理旧版 XD-3420 电机方案残余文件。"""
+    """清理旧版方案残余文件（含 v1.0.0 单体 P5/P6）。"""
     legacy_files = [
         STEP_DIR / "REF_XD3420_motor.step",
         STEP_DIR / "REF_coupling.step",
         STEP_DIR / "P6_rear_generator_cradle.step",
         STL_DIR / "P6_rear_generator_cradle.stl",
         STEP_DIR / "M2_inertia_flywheel.step",
+        STEP_DIR / "P5_main_housing.step",
+        STL_DIR / "P5_main_housing.stl",
+        STEP_DIR / "P6_stator_housing_and_console.step",
+        STL_DIR / "P6_stator_housing_and_console.stl",
+        IMG_DIR / "parts" / "P5_main_housing.png",
+        IMG_DIR / "parts" / "P6_stator_housing_and_console.png",
     ]
     for p in legacy_files:
         if p.exists():
@@ -145,8 +154,11 @@ def export_all_step_and_stl() -> dict[str, cq.Workplane]:
         "P2_gear_Z17_stage1": build_P2_gear_Z17_stage1(),
         "P3_triple_sliding_cluster": build_P3_triple_sliding_cluster(0.0),
         "P4_output_gear_cluster": build_P4_output_gear_cluster(),
-        "P5_main_housing": build_P5_main_housing(),
-        "P6_stator_housing_and_console": build_P6_stator_housing_and_console(),
+        "P5A_housing_u_body": build_P5A_housing_u_body(),
+        "P5B_housing_front_wall": build_P5B_housing_front_wall(),
+        "P5C_housing_rear_wall": build_P5C_housing_rear_wall(),
+        "P6A_stator_ring": build_P6A_stator_ring(),
+        "P6B_electronics_console": build_P6B_electronics_console(),
         "P7_shift_gate_top_rail": build_P7_shift_gate_top_rail(),
         "P8_shift_slider_and_lever": build_P8_shift_slider_and_lever(0.0),
         "P9_crank_arm": build_P9_crank_arm(),
@@ -180,9 +192,9 @@ def export_all_step_and_stl() -> dict[str, cq.Workplane]:
         if name in ("P10_tolerance_test_jig", "P15_coil_bobbin", "P16_winding_jig"):
             continue
         col = color_map.get(name[0], cq.Color(0.5, 0.5, 0.5, 1.0))
-        if name == "P5_main_housing":
+        if name in ("P5A_housing_u_body", "P5B_housing_front_wall", "P5C_housing_rear_wall"):
             col = cq.Color(0.22, 0.25, 0.28, 0.85)
-        elif name == "P6_stator_housing_and_console":
+        elif name in ("P6A_stator_ring", "P6B_electronics_console"):
             col = cq.Color(0.16, 0.44, 0.72, 0.85)
         elif name in ("P1_gear_Z64_input", "P3_triple_sliding_cluster"):
             col = cq.Color(0.90, 0.45, 0.15, 1.0)

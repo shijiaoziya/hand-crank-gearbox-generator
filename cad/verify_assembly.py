@@ -42,6 +42,8 @@ from cad.params import (
     P3_TEETH,
     P4_CENTERS,
     P4_TEETH,
+    P6B_X,
+    P6B_Y,
     P6_STATOR_R_OUT,
     P6_STATOR_X,
     P14_OD,
@@ -70,8 +72,11 @@ from cad.parts_printed import (
     build_P2_gear_Z17_stage1,
     build_P3_triple_sliding_cluster,
     build_P4_output_gear_cluster,
-    build_P5_main_housing,
-    build_P6_stator_housing_and_console,
+    build_P5A_housing_u_body,
+    build_P5B_housing_front_wall,
+    build_P5C_housing_rear_wall,
+    build_P6A_stator_ring,
+    build_P6B_electronics_console,
     build_P7_shift_gate_top_rail,
     build_P8_shift_slider_and_lever,
     build_P11_shift_fork_printed,
@@ -95,8 +100,8 @@ def check_stl_watertight_and_bbox() -> tuple[bool, list[str]]:
     if not stl_files:
         return False, ["未找到任何 STL 文件，请先运行 cad/assembly.py"]
 
-    all_ok = len(stl_files) == 17
-    lines: list[str] = [f"  STL count = {len(stl_files)} (expected 17)"]
+    all_ok = len(stl_files) == 20
+    lines: list[str] = [f"  STL count = {len(stl_files)} (expected 20)"]
     for p in stl_files:
         mesh = trimesh.load_mesh(str(p))
         wt = bool(mesh.is_watertight)
@@ -132,8 +137,11 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
     p1 = build_P1_gear_Z64_input()
     p2 = build_P2_gear_Z17_stage1()
     p4 = build_P4_output_gear_cluster()
-    p5 = build_P5_main_housing()
-    p6 = build_P6_stator_housing_and_console()
+    p5a = build_P5A_housing_u_body()
+    p5b = build_P5B_housing_front_wall()
+    p5c = build_P5C_housing_rear_wall()
+    p6a = build_P6A_stator_ring()
+    p6b = build_P6B_electronics_console()
     p7 = build_P7_shift_gate_top_rail()
     m2 = build_M2_rotor_yoke_flywheel()
     m4_f = build_M4_bearing_plate_front()
@@ -154,30 +162,43 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
     # 静态检查（与挡位无关）
     static_pairs = [
         ("P1 vs P2 (一级啮合)", p1, p2),
-        ("P1 vs P5_housing", p1, p5),
-        ("P2 vs P5_housing", p2, p5),
-        ("P4 vs P5_housing", p4, p5),
+        ("P5A vs P5B", p5a, p5b),
+        ("P5A vs P5C", p5a, p5c),
+        ("P5B vs P5C", p5b, p5c),
+        ("P6A vs P6B", p6a, p6b),
+        ("P6A vs P5C", p6a, p5c),
+        ("P6B vs P5C", p6b, p5c),
+        ("P6A vs P5A", p6a, p5a),
+        ("P6B vs P5A", p6b, p5a),
+        ("P1 vs P5A_housing", p1, p5a),
+        ("P1 vs P5B_front", p1, p5b),
+        ("P2 vs P5A_housing", p2, p5a),
+        ("P4 vs P5A_housing", p4, p5a),
+        ("P4 vs P5C_rear", p4, p5c),
         ("P1 vs M4_front", p1, m4_f),
         ("P4 vs M4_rear", p4, m4_r),
         ("P4 vs M2_flywheel", p4, m2),
         ("REF_acrylic vs P7", acrylic, p7),
-        ("REF_acrylic vs P5_housing", acrylic, p5),
+        ("REF_acrylic vs P5A", acrylic, p5a),
+        ("REF_acrylic vs P5B", acrylic, p5b),
+        ("REF_acrylic vs P5C", acrylic, p5c),
         ("P12_front vs P1", p12_f, p1),
         ("P12_front vs P4", p12_f, p4),
-        ("P12_front vs P5_housing", p12_f, p5),
+        ("P12_front vs P5A", p12_f, p5a),
+        ("P12_front vs P5B", p12_f, p5b),
         ("P13_rear vs P1", p13_r, p1),
         ("P13_rear vs P4", p13_r, p4),
-        ("P13_rear vs P5_housing", p13_r, p5),
+        ("P13_rear vs P5A", p13_r, p5a),
+        ("P13_rear vs P5C", p13_r, p5c),
         # 自制 12 极 9 槽永磁发电机全套干涉校验
         ("GEN: M2 vs P14", m2, p14),
         ("GEN: P14 vs REF_magnets (12)", p14, ref_magnets),
         ("GEN: P14 vs REF_stator_cores (9)", p14, ref_cores),
         ("GEN: P14 vs P15 (9)", p14, p15_all),
         ("GEN: P15[0] vs P15[1]", p15_list[0], p15_list[1]),
-        ("GEN: P15 vs P6", p15_all, p6),
-        ("GEN: P6 vs P5_housing", p6, p5),
-        ("GEN: M2 vs P6", m2, p6),
-        ("GEN: M2 vs P5_housing", m2, p5),
+        ("GEN: P15 vs P6A", p15_all, p6a),
+        ("GEN: M2 vs P6A", m2, p6a),
+        ("GEN: M2 vs P5C", m2, p5c),
     ]
     for label, sa, sb in static_pairs:
         vol = brep_intersect_vol(sa, sb)
@@ -197,17 +218,19 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
             (f"G{gear_name}(s={s_val:.0f}) P3 vs P4", p3, p4),
             (f"G{gear_name}(s={s_val:.0f}) M3 vs P3", m3, p3),
             (f"G{gear_name}(s={s_val:.0f}) M3 vs P4", m3, p4),
-            (f"G{gear_name}(s={s_val:.0f}) M3 vs P5", m3, p5),
+            (f"G{gear_name}(s={s_val:.0f}) M3 vs P5A", m3, p5a),
             (f"G{gear_name}(s={s_val:.0f}) M3 vs P7", m3, p7),
             (f"G{gear_name}(s={s_val:.0f}) M3 vs Rod", m3, rod),
             (f"G{gear_name}(s={s_val:.0f}) P11 vs P3", p11, p3),
             (f"G{gear_name}(s={s_val:.0f}) P11 vs P4", p11, p4),
-            (f"G{gear_name}(s={s_val:.0f}) P11 vs P5", p11, p5),
+            (f"G{gear_name}(s={s_val:.0f}) P11 vs P5A", p11, p5a),
             (f"G{gear_name}(s={s_val:.0f}) P11 vs P7", p11, p7),
             (f"G{gear_name}(s={s_val:.0f}) P11 vs Rod", p11, rod),
             (f"G{gear_name}(s={s_val:.0f}) P12_front vs P3", p12_f, p3),
             (f"G{gear_name}(s={s_val:.0f}) P13_rear vs P3", p13_r, p3),
-            (f"G{gear_name}(s={s_val:.0f}) P3 vs P5", p3, p5),
+            (f"G{gear_name}(s={s_val:.0f}) P3 vs P5A", p3, p5a),
+            (f"G{gear_name}(s={s_val:.0f}) P3 vs P5B", p3, p5b),
+            (f"G{gear_name}(s={s_val:.0f}) P3 vs P5C", p3, p5c),
             (f"G{gear_name}(s={s_val:.0f}) P3 vs M4_rear", p3, m4_r),
             (f"G{gear_name}(s={s_val:.0f}) P8 vs P7", p8, p7),
             (f"G{gear_name}(s={s_val:.0f}) REF_acrylic vs P8", acrylic, p8),
@@ -245,8 +268,11 @@ def render_assembly_iso() -> None:
         [cq.Compound.makeCompound([build_P15_coil_bobbin(i * (360.0 / GEN_NUM_SLOTS)).val() for i in range(GEN_NUM_SLOTS)])]
     )
     items = [
-        (build_P5_main_housing(), "#4A5568", 0.20, 1.2),
-        (build_P6_stator_housing_and_console(), "#2B6CB0", 0.30, 1.2),
+        (build_P5A_housing_u_body(), "#4A5568", 0.20, 1.2),
+        (build_P5B_housing_front_wall(), "#2D3748", 0.25, 1.2),
+        (build_P5C_housing_rear_wall(), "#2D3748", 0.25, 1.2),
+        (build_P6A_stator_ring(), "#2B6CB0", 0.30, 1.2),
+        (build_P6B_electronics_console(), "#3182CE", 0.35, 1.2),
         (build_P1_gear_Z64_input(), "#DD6B20", 0.85, 0.8),
         (build_P2_gear_Z17_stage1(), "#38A169", 0.85, 0.8),
         (build_P3_triple_sliding_cluster(0.0), "#E53E3E", 0.85, 0.8),
@@ -332,7 +358,7 @@ def _draw_top_cutaway_ax(ax, shift_s: float, title: str, show_housing: bool = Tr
                 label="P14 转子磁铁保持架",
             )
         )
-        # P6 定子外环包络
+        # P6A 定子外环与 P6B 电控盒包络
         ax.add_patch(
             patches.Rectangle(
                 (P6_STATOR_X[0], Y_OUT - P6_STATOR_R_OUT),
@@ -341,7 +367,18 @@ def _draw_top_cutaway_ax(ax, shift_s: float, title: str, show_housing: bool = Tr
                 fill=False,
                 edgecolor="#2B6CB0",
                 lw=1.8,
-                label="P6 定子外环",
+                label="P6A 定子外环",
+            )
+        )
+        ax.add_patch(
+            patches.Rectangle(
+                (P6B_X[0], P6B_Y[0]),
+                P6B_X[1] - P6B_X[0],
+                P6B_Y[1] - P6B_Y[0],
+                fill=False,
+                edgecolor="#3182CE",
+                lw=1.8,
+                label="P6B 电控数显盒",
             )
         )
 

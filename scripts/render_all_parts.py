@@ -56,8 +56,11 @@ PRINTED_PARTS: list[tuple[str, str, int, np.ndarray]] = [
     ("P2_gear_Z17_stage1", "一级从动小齿轮 (17T)", 1, C_GEAR),
     ("P3_triple_sliding_cluster", "二级三联滑移齿轮 (35/46/53T)", 1, C_GEAR),
     ("P4_output_gear_cluster", "输出轴三联齿轮 (35/24/17T)", 1, C_GEAR),
-    ("P5_main_housing", "卧式可视主箱体", 1, C_HOUSING),
-    ("P6_stator_housing_and_console", "定子外环与电控数显舱", 1, C_GEN),
+    ("P5A_housing_u_body", "主箱体 U 形主体 (10mm加厚侧壁)", 1, C_HOUSING),
+    ("P5B_housing_front_wall", "主箱体前壁板 (平放免支撑)", 1, C_HOUSING),
+    ("P5C_housing_rear_wall", "主箱体后壁板 (平放免支撑)", 1, C_HOUSING),
+    ("P6A_stator_ring", "发电机定子外环 (9槽独立件)", 1, C_GEN),
+    ("P6B_electronics_console", "独立电控数显盒 (免支撑)", 1, C_GEN),
     ("P7_shift_gate_top_rail", "顶部换挡导槽压条 (1/2/3/N)", 1, C_MECH),
     ("P8_shift_slider_and_lever", "导杆滑块与球头拨杆", 1, C_MECH),
     ("P9_crank_arm", "手摇曲柄臂 (R=110 mm)", 1, C_MECH),
@@ -385,9 +388,9 @@ def main() -> int:
     build_catalog_grid(
         image_paths=printed_paths,
         out_path=CATALOG_PRINTED_PATH,
-        cols=6,
+        cols=7,
         rows=3,
-        header_title="拓竹 H2D Pro 全套 3D 打印件图鉴 (17 种 STL / 共 25 个实体件)",
+        header_title="拓竹 H2D Pro 全套 3D 打印件图鉴 (20 种 STL / 共 28 个实体件)",
         header_subtitle="三挡+空挡手摇发电变速箱 · P1–P16 全部打印件 · 橙=齿轮  蓝=箱体/基准板  青=换挡/曲柄/工装  靛=发电机骨架",
         summary_lines=[
             "• 平台要求：Bambu Lab H2D Pro (300×320×325 mm)",
@@ -434,7 +437,7 @@ def main() -> int:
     print(f"  [OK] 金属件总览图鉴 -> {CATALOG_METAL_PATH}")
 
     elapsed = time.perf_counter() - t0
-    print(f"\n全部 22 张单件图 + 2 张总览图鉴生成完成，总耗时: {elapsed:.2f} s")
+    print(f"\n全部 25 张单件图 + 2 张总览图鉴生成完成，总耗时: {elapsed:.2f} s")
     return 0
 
 

@@ -30,6 +30,7 @@ from cad.params import (
     FORK_THICKNESS,
     GEN_NUM_POLES,
     GEN_NUM_SLOTS,
+    HOUSING_SIDE_WALL_T,
     HOUSING_X,
     HOUSING_Y,
     HOUSING_Z,
@@ -69,9 +70,9 @@ from cad.params import (
     Z_SHAFT,
 )
 
-# 铝基准板 YZ 包络（由箱体包络与底板厚度推导出，留出箱体侧壁插槽余量）
-PLATE_Y_MIN: float = HOUSING_Y[0] + 6.0   # -152.0
-PLATE_Y_MAX: float = HOUSING_Y[1] - 6.0   # +113.0
+# 铝基准板 YZ 包络（内腔 Y ∈ [-152.0, 113.0] 保持不变，侧壁厚 HOUSING_SIDE_WALL_T = 10.0 mm）
+PLATE_Y_MIN: float = HOUSING_Y[0] + HOUSING_SIDE_WALL_T   # -152.0
+PLATE_Y_MAX: float = HOUSING_Y[1] - HOUSING_SIDE_WALL_T   # +113.0
 PLATE_Z_MIN: float = BASE_THICKNESS       # 8.0
 PLATE_Z_MAX: float = HOUSING_Z[1] - 6.0   # 152.0
 

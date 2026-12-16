@@ -35,6 +35,7 @@ from cad.params import (
     GEN_NUM_POLES,
     HEAT_INSERT_M3_DIA,
     HEAT_INSERT_M4_DIA,
+    HOUSING_SIDE_WALL_T,
     HOUSING_X,
     HOUSING_Y,
     HOUSING_Z,
@@ -48,8 +49,19 @@ from cad.params import (
     P3_TEETH,
     P4_CENTERS,
     P4_TEETH,
-    P6_CONSOLE_X,
-    P6_CONSOLE_Y,
+    P5_JOINT_CBORE_DEPTH,
+    P5_JOINT_CBORE_DIA,
+    P5_JOINT_HOLES_YZ,
+    P5_JOINT_THROUGH_DIA,
+    P5A_X,
+    P6A_FLANGE_HOLES_YZ,
+    P6A_X,
+    P6A_Y,
+    P6A_Z,
+    P6B_MOUNT_HOLES_YZ,
+    P6B_X,
+    P6B_Y,
+    P6B_Z,
     P6_CORE_SOCKET_DIA,
     P6_CORE_SOCKET_R,
     P6_STATOR_R_IN,
@@ -199,95 +211,95 @@ def build_P4_output_gear_cluster() -> cq.Workplane:
     return cluster.cut(bore)
 
 
-def build_P5_main_housing() -> cq.Workplane:
-    """P5: 卧式主变速箱体（含底脚安装孔、前后铝板槽、3DP端壁与轴承孔、顶部亚克力观察窗台阶）。"""
-    hx0, hx1 = HOUSING_X  # (-12, 132)
-    hy0, hy1 = HOUSING_Y  # (-158, 119)
-    hz0, hz1 = HOUSING_Z  # (0, 158)
-    xc = 0.5 * (hx0 + hx1)
+def build_P5A_housing_u_body() -> cq.Workplane:
+    """
+    P5A: 卧式主变速箱 U 形主体 (X ∈ [-4.0, 124.0], Y ∈ [-162.0, 123.0], Z ∈ [0.0, 158.0])。
+    - 底板 (8 mm) + 左右加厚侧壁 (10 mm)
+    - 顶部前后亚克力支撑横梁与 Z ∈ [155, 158] 亚克力让位台阶
+    - 左右侧壁内侧基准板挡筋 (固定 M4A/M4B)
+    - 底部 4 角 Ø5.5 mm 安装孔
+    - 前后端面各 6 × M4 热熔孔 (Ø5.6 × 8.0 mm)
+    """
+    ax0, ax1 = P5A_X          # (-4.0, 124.0)
+    hy0, hy1 = HOUSING_Y      # (-162.0, 123.0)
+    hz0, hz1 = HOUSING_Z      # (0.0, 158.0)
+    xc_a = 0.5 * (ax0 + ax1)
     yc = 0.5 * (hy0 + hy1)
-    lx = hx1 - hx0        # 144.0
-    ly = hy1 - hy0        # 277.0
+    lx_a = ax1 - ax0          # 128.0
+    ly = hy1 - hy0            # 285.0
 
-    # 1. 整体外框（Z ∈ [0, 158]）
-    outer = (
+    # 1. 底板 Z ∈ [0, 8]
+    base = (
         cq.Workplane("XY")
         .workplane(offset=hz0)
-        .center(xc, yc)
-        .rect(lx, ly)
+        .center(xc_a, yc)
+        .rect(lx_a, ly)
+        .extrude(BASE_THICKNESS)
+    )
+
+    # 2. 左右 10 mm 侧壁 Z ∈ [0, 158]
+    left_wall = (
+        cq.Workplane("XY")
+        .workplane(offset=hz0)
+        .center(xc_a, hy0 + HOUSING_SIDE_WALL_T / 2.0)
+        .rect(lx_a, HOUSING_SIDE_WALL_T)
         .extrude(hz1 - hz0)
     )
+    right_wall = (
+        cq.Workplane("XY")
+        .workplane(offset=hz0)
+        .center(xc_a, hy1 - HOUSING_SIDE_WALL_T / 2.0)
+        .rect(lx_a, HOUSING_SIDE_WALL_T)
+        .extrude(hz1 - hz0)
+    )
+    u_body = base.union(left_wall).union(right_wall)
 
-    # 2. 挖空内腔（X ∈ [0, 120], Y ∈ [-152, 113], Z ∈ [8, 159]）
-    #    同时在前后铝板区间 X ∈ [-4, 0] 和 [120, 124] 挖出铝板安装槽
-    inner_cav = (
+    # 3. 顶部前后亚克力支撑横梁 (Z ∈ [152, 158], X ∈ [-4, 2] 与 [118, 124])
+    beam_w = 6.0
+    front_beam = (
         cq.Workplane("XY")
-        .workplane(offset=BASE_THICKNESS)
-        .center(0.5 * L_INNER, 0.5 * (PLATE_Y_MIN + PLATE_Y_MAX))
-        .rect(L_INNER, PLATE_Y_MAX - PLATE_Y_MIN)
-        .extrude(hz1 - BASE_THICKNESS + 2.0)
+        .workplane(offset=PLATE_Z_MAX)
+        .center(ax0 + beam_w / 2.0, 0.5 * (PLATE_Y_MIN + PLATE_Y_MAX))
+        .rect(beam_w, PLATE_Y_MAX - PLATE_Y_MIN)
+        .extrude(hz1 - PLATE_Z_MAX)
     )
-    front_slot = (
+    rear_beam = (
         cq.Workplane("XY")
-        .workplane(offset=PLATE_Z_MIN)
-        .center(0.5 * (PLATE_FRONT_AL_X[0] + PLATE_FRONT_AL_X[1]), 0.5 * (PLATE_Y_MIN + PLATE_Y_MAX))
-        .rect(PLATE_FRONT_AL_X[1] - PLATE_FRONT_AL_X[0], PLATE_Y_MAX - PLATE_Y_MIN)
-        .extrude(hz1 - PLATE_Z_MIN + 2.0)
+        .workplane(offset=PLATE_Z_MAX)
+        .center(ax1 - beam_w / 2.0, 0.5 * (PLATE_Y_MIN + PLATE_Y_MAX))
+        .rect(beam_w, PLATE_Y_MAX - PLATE_Y_MIN)
+        .extrude(hz1 - PLATE_Z_MAX)
     )
-    rear_slot = (
-        cq.Workplane("XY")
-        .workplane(offset=PLATE_Z_MIN)
-        .center(0.5 * (PLATE_REAR_AL_X[0] + PLATE_REAR_AL_X[1]), 0.5 * (PLATE_Y_MIN + PLATE_Y_MAX))
-        .rect(PLATE_REAR_AL_X[1] - PLATE_REAR_AL_X[0], PLATE_Y_MAX - PLATE_Y_MIN)
-        .extrude(hz1 - PLATE_Z_MIN + 2.0)
-    )
-    housing = outer.cut(inner_cav).cut(front_slot).cut(rear_slot)
+    u_body = u_body.union(front_beam).union(rear_beam)
 
-    # 3. 顶部亚克力观察窗台阶（Z ∈ [155, 158]，240 × 124 mm）
+    # 切出顶部亚克力观察窗让位台阶 (Z ∈ [155, 158], 240 × 124 mm + 0.4 mm 间隙)
+    hx_center = 0.5 * (HOUSING_X[0] + HOUSING_X[1])
     win_cut = (
         cq.Workplane("XY")
         .workplane(offset=hz1 - ACRYLIC_WINDOW_T)
-        .center(xc, yc)
+        .center(hx_center, yc)
         .rect(ACRYLIC_WINDOW_W + 0.4, ACRYLIC_WINDOW_L + 0.4)
         .extrude(ACRYLIC_WINDOW_T + 1.0)
     )
-    housing = housing.cut(win_cut)
+    u_body = u_body.cut(win_cut)
 
-    # 4. 前后 3DP 端壁轴承孔 Ø26.15 与穿轴孔
-    for y_ax in (Y_IN, Y_MID, Y_OUT):
-        # 前轴承半窝 [-8, -4]
-        housing = housing.cut(
-            _extrude_x_cyl(BEARING_FRONT_X[0], WALL_FRONT_3DP_X[1] + 0.5, y_ax, Z_SHAFT, BEARING_BORE_3DP)
-        )
-        # 后轴承半窝 [124, 128]
-        housing = housing.cut(
-            _extrude_x_cyl(WALL_REAR_3DP_X[0] - 0.5, BEARING_REAR_X[1], y_ax, Z_SHAFT, BEARING_BORE_3DP)
-        )
+    # 4. 左右侧壁内侧基准板挡筋（X ∈ [0, 3] 与 [117, 120]，伸入内腔 3 mm）
+    rib_t = 3.0
+    rib_w = 3.0
+    for rx_c in (PLATE_FRONT_AL_X[1] + rib_w / 2.0, PLATE_REAR_AL_X[0] - rib_w / 2.0):
+        for ry_c in (PLATE_Y_MIN + rib_t / 2.0, PLATE_Y_MAX - rib_t / 2.0):
+            rib = (
+                cq.Workplane("XY")
+                .workplane(offset=BASE_THICKNESS)
+                .center(rx_c, ry_c)
+                .rect(rib_w, rib_t)
+                .extrude(PLATE_Z_MAX - BASE_THICKNESS)
+            )
+            u_body = u_body.union(rib)
 
-    # 输入轴前端穿出孔 [-12.5, -7.5] + 前端 Ø22 防尘挡边凸台
-    housing = housing.union(
-        _extrude_x_cyl(WALL_FRONT_3DP_X[0] - 3.0, WALL_FRONT_3DP_X[0], Y_IN, Z_SHAFT, FRONT_FLANGE_OD)
-    )
-    housing = housing.cut(
-        _extrude_x_cyl(WALL_FRONT_3DP_X[0] - 3.5, WALL_FRONT_3DP_X[1], Y_IN, Z_SHAFT, SHAFT_DIA_STD + 2.0)
-    )
-    # 输出轴后端穿出孔 [127.5, 132.5]
-    housing = housing.cut(
-        _extrude_x_cyl(BEARING_REAR_X[1] - 0.5, WALL_REAR_3DP_X[1] + 0.5, Y_OUT, Z_SHAFT, SHAFT_DIA_STD + 2.0)
-    )
-
-    # 5. 前后壁 M4 热熔螺母预留孔（与 M4 铝板孔对齐）
-    for hy, hz in PLATE_M4_HOLES_YZ:
-        housing = housing.cut(
-            _extrude_x_cyl(WALL_FRONT_3DP_X[0] - 0.5, WALL_FRONT_3DP_X[1] + 0.5, hy, hz, HEAT_INSERT_M4_DIA)
-        )
-        housing = housing.cut(
-            _extrude_x_cyl(WALL_REAR_3DP_X[0] - 0.5, WALL_REAR_3DP_X[1] + 0.5, hy, hz, HEAT_INSERT_M4_DIA)
-        )
-
-    # 6. 底座 4 角 Ø5.5 mm 固定安装孔（内部角落台阶或底板贯穿孔）
-    for fx in (hx0 + 6.0, hx1 - 6.0):
-        for fy in (hy0 + 10.0, hy1 - 10.0):
+    # 5. 底座 4 角 Ø5.5 mm 固定安装孔（位于内腔底板露空区）
+    for fx in (8.0, L_INNER - 8.0):
+        for fy in (PLATE_Y_MIN + 8.0, PLATE_Y_MAX - 8.0):
             f_hole = (
                 cq.Workplane("XY")
                 .workplane(offset=-0.5)
@@ -295,28 +307,125 @@ def build_P5_main_housing() -> cq.Workplane:
                 .circle(5.5 / 2.0)
                 .extrude(BASE_THICKNESS + 1.0)
             )
-            housing = housing.cut(f_hole)
+            u_body = u_body.cut(f_hole)
 
-    return housing
+    # 6. 前后端面各 6 × M4 热熔孔 (Ø5.6 mm, 深 8.0 mm)
+    for hy, hz in P5_JOINT_HOLES_YZ:
+        u_body = u_body.cut(
+            _extrude_x_cyl(ax0 - 0.5, ax0 + 8.0, hy, hz, HEAT_INSERT_M4_DIA)
+        )
+        u_body = u_body.cut(
+            _extrude_x_cyl(ax1 - 8.0, ax1 + 0.5, hy, hz, HEAT_INSERT_M4_DIA)
+        )
+
+    return u_body
 
 
-def build_P6_stator_housing_and_console() -> cq.Workplane:
+def build_P5B_housing_front_wall() -> cq.Workplane:
     """
-    P6: 自制 12 极 9 槽三相永磁发电机定子外环 + 底部支撑脚 + 左侧电控数显舱。
-    - 通过 4 × M4 螺钉孔固接在 P5 后壁 (X = 132.0)
+    P5B: 主箱体前壁板 (X ∈ [-12.0, -4.0], Y ∈ [-162.0, 123.0], Z ∈ [0.0, 158.0])。
+    - 3 × Ø26.15 mm 前轴承半窝 (X ∈ [-8, -4])
+    - 输入轴穿出孔 + Ø22 mm 前端防尘挡边
+    - 8 × M4 基准板热熔孔 (Ø5.6 mm)
+    - 6 × Ø4.4 mm 联接过孔 + 外侧 Ø8.0 × 3.0 mm 沉头让位孔
+    """
+    x0, x1 = WALL_FRONT_3DP_X  # (-12.0, -4.0)
+    hy0, hy1 = HOUSING_Y
+    hz0, hz1 = HOUSING_Z
+    yc = 0.5 * (hy0 + hy1)
+    zc = 0.5 * (hz0 + hz1)
+
+    wall = (
+        cq.Workplane("YZ")
+        .workplane(offset=x0)
+        .center(yc, zc)
+        .rect(hy1 - hy0, hz1 - hz0)
+        .extrude(x1 - x0)
+    )
+
+    # 3 × 前轴承半窝 [-8, -4]
+    for y_ax in (Y_IN, Y_MID, Y_OUT):
+        wall = wall.cut(
+            _extrude_x_cyl(BEARING_FRONT_X[0], x1 + 0.5, y_ax, Z_SHAFT, BEARING_BORE_3DP)
+        )
+
+    # 前端 Ø22 防尘挡边凸台 + 输入轴穿出孔
+    wall = wall.union(_extrude_x_cyl(x0 - 3.0, x0, Y_IN, Z_SHAFT, FRONT_FLANGE_OD))
+    wall = wall.cut(_extrude_x_cyl(x0 - 3.5, x1 + 0.5, Y_IN, Z_SHAFT, SHAFT_DIA_STD + 2.0))
+
+    # 8 × M4 基准板热熔孔
+    for hy, hz in PLATE_M4_HOLES_YZ:
+        wall = wall.cut(_extrude_x_cyl(x0 - 0.5, x1 + 0.5, hy, hz, HEAT_INSERT_M4_DIA))
+
+    # 6 × Ø4.4 mm 过孔 + 外侧 Ø8.0 × 3.0 mm 沉头让位孔
+    for hy, hz in P5_JOINT_HOLES_YZ:
+        wall = wall.cut(_extrude_x_cyl(x0 - 0.5, x1 + 0.5, hy, hz, P5_JOINT_THROUGH_DIA))
+        wall = wall.cut(_extrude_x_cyl(x0 - 0.5, x0 + P5_JOINT_CBORE_DEPTH, hy, hz, P5_JOINT_CBORE_DIA))
+
+    return wall
+
+
+def build_P5C_housing_rear_wall() -> cq.Workplane:
+    """
+    P5C: 主箱体后壁板 (X ∈ [124.0, 132.0], Y ∈ [-162.0, 123.0], Z ∈ [0.0, 158.0])。
+    - 3 × Ø26.15 mm 后轴承半窝 (X ∈ [124, 128])
+    - 输出轴穿出孔 (Ø12.0 mm)
+    - 8 × M4 基准板/P6A定子法兰热熔孔 (Ø5.6 mm)
+    - 6 × Ø4.4 mm 联接过孔 + 外侧 Ø8.0 × 3.0 mm 沉头让位孔
+    - 面向 +X 的 4 × M4 电控盒 (P6B) 热熔孔 (Ø5.6 × 8.0 mm)
+    """
+    x0, x1 = WALL_REAR_3DP_X  # (124.0, 132.0)
+    hy0, hy1 = HOUSING_Y
+    hz0, hz1 = HOUSING_Z
+    yc = 0.5 * (hy0 + hy1)
+    zc = 0.5 * (hz0 + hz1)
+
+    wall = (
+        cq.Workplane("YZ")
+        .workplane(offset=x0)
+        .center(yc, zc)
+        .rect(hy1 - hy0, hz1 - hz0)
+        .extrude(x1 - x0)
+    )
+
+    # 3 × 后轴承半窝 [124, 128]
+    for y_ax in (Y_IN, Y_MID, Y_OUT):
+        wall = wall.cut(
+            _extrude_x_cyl(x0 - 0.5, BEARING_REAR_X[1], y_ax, Z_SHAFT, BEARING_BORE_3DP)
+        )
+
+    # 输出轴穿出孔 [127.5, 132.5]
+    wall = wall.cut(_extrude_x_cyl(BEARING_REAR_X[1] - 0.5, x1 + 0.5, Y_OUT, Z_SHAFT, SHAFT_DIA_STD + 2.0))
+
+    # 8 × M4 基准板/P6A 法兰热熔孔
+    for hy, hz in PLATE_M4_HOLES_YZ:
+        wall = wall.cut(_extrude_x_cyl(x0 - 0.5, x1 + 0.5, hy, hz, HEAT_INSERT_M4_DIA))
+
+    # 6 × Ø4.4 mm 过孔 + 外侧 Ø8.0 × 3.0 mm 沉头让位孔
+    for hy, hz in P5_JOINT_HOLES_YZ:
+        wall = wall.cut(_extrude_x_cyl(x0 - 0.5, x1 + 0.5, hy, hz, P5_JOINT_THROUGH_DIA))
+        wall = wall.cut(_extrude_x_cyl(x1 - P5_JOINT_CBORE_DEPTH, x1 + 0.5, hy, hz, P5_JOINT_CBORE_DIA))
+
+    # 面向 +X 的 4 × M4 电控盒热熔孔 (Ø5.6 mm, 深 7.6 mm，避免与 X=124 背面共面)
+    for hy, hz in P6B_MOUNT_HOLES_YZ:
+        wall = wall.cut(_extrude_x_cyl(x1 - 7.6, x1 + 0.5, hy, hz, HEAT_INSERT_M4_DIA))
+
+    return wall
+
+
+def build_P6A_stator_ring() -> cq.Workplane:
+    """
+    P6A: 独立 12 极 9 槽三相永磁发电机定子外环 + 底部支撑脚 + 前连接法兰。
+    - 前连接法兰 X ∈ [132, 138], Y ∈ [-4, 113], Z ∈ [0, 152]，开 4 × Ø4.5 mm 过孔对齐 P5C/M4B
     - 定子外环中心 (Y_OUT, Z_SHAFT)，X ∈ [138, 178]，R_in=57.5, R_out=70.0
-    - 9 个径向 Ø10.2 mm 铁芯插槽 (R ∈ [57.5, 65.5]) + M3 锁紧螺钉孔
-    - 左侧电控数显舱 Y ∈ [-70, -5], X ∈ [132, 184]，集成 45.5×26.5 mm 表头槽、整流板仓、DC-DC 卡槽与出线孔
+    - 9 个径向 Ø10.2 mm 铁芯插槽 + Ø24.0 线轴挡盘让位沉槽 + 9 × M3 锁紧孔
     """
-    x_flange0 = WALL_REAR_3DP_X[1]  # 132.0
-    st_x0, st_x1 = P6_STATOR_X      # (138.0, 178.0)
-    con_x0, con_x1 = P6_CONSOLE_X   # (132.0, 184.0)
-    con_y0, con_y1 = P6_CONSOLE_Y   # (-70.0, -5.0)
-    con_h = 72.0
+    x_flange0 = P6A_X[0]        # 132.0
+    st_x0, st_x1 = P6_STATOR_X  # (138.0, 178.0)
+    fl_y0, fl_y1 = P6A_Y        # (-4.0, 113.0)
+    fl_z0, fl_z1 = P6A_Z        # (0.0, 152.0)
 
-    # 1. 前连接法兰（X ∈ [132, 138]，对齐 P5 后壁 4×M4 孔 Y∈{-40, 35}, Z∈{18, 142}）
-    fl_y0, fl_y1 = -50.0, 113.0
-    fl_z0, fl_z1 = 0.0, PLATE_Z_MAX  # (0.0, 152.0)
+    # 1. 前连接法兰（X ∈ [132, 138]）
     flange = (
         cq.Workplane("YZ")
         .workplane(offset=x_flange0)
@@ -324,14 +433,10 @@ def build_P6_stator_housing_and_console() -> cq.Workplane:
         .rect(fl_y1 - fl_y0, fl_z1 - fl_z0)
         .extrude(st_x0 - x_flange0)
     )
-    # 切除 4 × M4 过孔 Ø4.5 mm
-    for hy in (-40.0, 35.0):
-        for hz in (18.0, 142.0):
-            flange = flange.cut(
-                _extrude_x_cyl(x_flange0 - 0.5, st_x0 + 0.5, hy, hz, 4.5)
-            )
+    for hy, hz in P6A_FLANGE_HOLES_YZ:
+        flange = flange.cut(_extrude_x_cyl(x_flange0 - 0.5, st_x0 + 0.5, hy, hz, 4.5))
 
-    # 2. 定子外环（X ∈ [138, 178]，R_in=57.5, R_out=70.0）
+    # 2. 定子外环（X ∈ [138, 178]，R_out=70.0）
     stator_ring = _extrude_x_cyl(st_x0, st_x1, Y_OUT, Z_SHAFT, P6_STATOR_R_OUT * 2.0)
 
     # 3. 定子底部平底支撑脚（Z ∈ [0, 35]，X ∈ [138, 178]，Y ∈ [30, 110]）
@@ -343,84 +448,12 @@ def build_P6_stator_housing_and_console() -> cq.Workplane:
         .extrude(35.0)
     )
 
-    # 4. 左侧电控数显舱（X ∈ [132, 184], Y ∈ [-70, -5], Z ∈ [0, 72]）
-    console = (
-        cq.Workplane("XY")
-        .workplane(offset=0.0)
-        .center(0.5 * (con_x0 + con_x1), 0.5 * (con_y0 + con_y1))
-        .rect(con_x1 - con_x0, con_y1 - con_y0)
-        .extrude(con_h)
-    )
-    # 连接桥（将电控舱与定子底座连为一体，Z ∈ [0, 35], Y ∈ [-10, 35], X ∈ [138, 178]）
-    bridge = (
-        cq.Workplane("XY")
-        .workplane(offset=0.0)
-        .center(0.5 * (st_x0 + st_x1), 12.5)
-        .rect(st_x1 - st_x0, 45.0)
-        .extrude(35.0)
-    )
+    p6a = flange.union(stator_ring).union(stator_foot)
 
-    housing = flange.union(stator_ring).union(stator_foot).union(console).union(bridge)
+    # 4. 统一挖出定子内孔 Ø115.0 mm (R = 57.5)，贯穿 X ∈ [131.5, 178.5]
+    p6a = p6a.cut(_extrude_x_cyl(x_flange0 - 0.5, st_x1 + 0.5, Y_OUT, Z_SHAFT, P6_STATOR_R_IN * 2.0))
 
-    # 5. 统一挖出定子内孔 Ø115.0 mm (R = 57.5)，贯穿 X ∈ [131.5, 178.5]
-    housing = housing.cut(
-        _extrude_x_cyl(x_flange0 - 0.5, st_x1 + 0.5, Y_OUT, Z_SHAFT, P6_STATOR_R_IN * 2.0)
-    )
-
-    # 6. 挖空电控舱内腔（壁厚 4 mm，底板厚 6 mm，顶部敞开便于免支撑打印与接线）
-    cav = (
-        cq.Workplane("XY")
-        .workplane(offset=6.0)
-        .center(0.5 * (con_x0 + con_x1), 0.5 * (con_y0 + con_y1))
-        .rect((con_x1 - con_x0) - 8.0, (con_y1 - con_y0) - 8.0)
-        .extrude(con_h)
-    )
-    housing = housing.cut(cav)
-
-    # DC-DC 模块两侧卡槽（内壁凹槽，宽 2.5 mm，深 2.0 mm，X ∈ [142, 174]）
-    for sy in (con_y0 + 3.0, con_y1 - 3.0):
-        slot = (
-            cq.Workplane("XY")
-            .workplane(offset=16.0)
-            .center(0.5 * (con_x0 + con_x1), sy)
-            .rect(32.0, 2.5)
-            .extrude(con_h - 14.0)
-        )
-        housing = housing.cut(slot)
-
-    # 0.28 寸双显电压电流表槽（45.5 × 26.5 mm，位于 -Y 外壁）
-    meter_cut = (
-        cq.Workplane("XZ")
-        .workplane(offset=con_y0 - 1.0)
-        .center(0.5 * (con_x0 + con_x1), 44.0)
-        .rect(45.5, 26.5)
-        .extrude(8.0)
-    )
-    housing = housing.cut(meter_cut)
-
-    # 三相整流/滤波洞洞板底板 M3 热熔螺母孔 (4 个)
-    for mx in (143.0, 173.0):
-        for my in (-54.0, -21.0):
-            housing = housing.cut(
-                cq.Workplane("XY")
-                .workplane(offset=2.0)
-                .center(mx, my)
-                .circle(HEAT_INSERT_M3_DIA / 2.0)
-                .extrude(6.0)
-            )
-
-    # 舱内过线孔（定子腔 -> 电控舱 Ø10 mm；电控舱 +X 侧输出出线孔 Ø8 mm）
-    wire_in = (
-        cq.Workplane("XZ")
-        .workplane(offset=con_y1 - 6.0)
-        .center(X_GEN, 22.0)
-        .circle(5.0)
-        .extrude(-25.0)
-    )
-    wire_out = _extrude_x_cyl(con_x1 - 6.0, con_x1 + 1.0, 0.5 * (con_y0 + con_y1), 22.0, 8.0)
-    housing = housing.cut(wire_in).cut(wire_out)
-
-    # 7. 周向 9 个径向 Ø10.2 mm 铁芯插槽 (R ∈ [57.5, 65.5])、线轴挡盘让位沉槽 (Ø24.0, R ∈ [55.0, 58.5]) 及外端 M3 锁紧螺钉孔
+    # 5. 周向 9 个径向 Ø10.2 mm 铁芯插槽、Ø24.0 让位沉槽及外端 M3 锁紧孔
     r_sock_in = P6_CORE_SOCKET_R[0] - 2.5
     r_sock_out = P6_CORE_SOCKET_R[1]
     for i in range(9):
@@ -452,9 +485,95 @@ def build_P6_stator_housing_and_console() -> cq.Workplane:
             .rotate((0, 0, 0), (1, 0, 0), ang_deg)
             .translate((X_GEN, Y_OUT, Z_SHAFT))
         )
-        housing = housing.cut(bobbin_relief).cut(socket).cut(m3_lock)
+        p6a = p6a.cut(bobbin_relief).cut(socket).cut(m3_lock)
 
-    return housing
+    return p6a
+
+
+def build_P6B_electronics_console() -> cq.Workplane:
+    """
+    P6B: 独立左侧电控数显盒 (X ∈ [132.0, 184.0], Y ∈ [-70.0, -6.0], Z ∈ [0.0, 72.0])。
+    - 距 P6A (-4.0) 留 2.0 mm 净空
+    - 前壁 (X ∈ [132, 138]) 开 4 × Ø4.4 mm M4 过孔对齐 P5C 后壁
+    - -Y 侧壁开 45.5 × 26.5 mm 表头槽 + 内壁 DC-DC 卡槽 + 底板 4 × M3 洞洞板热熔孔
+    - +Y 进线孔 (Ø10 mm) + +X 出线孔 (Ø8 mm)
+    """
+    con_x0, con_x1 = P6B_X      # (132.0, 184.0)
+    con_y0, con_y1 = P6B_Y      # (-70.0, -6.0)
+    con_z0, con_z1 = P6B_Z      # (0.0, 72.0)
+    con_h = con_z1 - con_z0
+
+    # 1. 外壳方盒
+    console = (
+        cq.Workplane("XY")
+        .workplane(offset=con_z0)
+        .center(0.5 * (con_x0 + con_x1), 0.5 * (con_y0 + con_y1))
+        .rect(con_x1 - con_x0, con_y1 - con_y0)
+        .extrude(con_h)
+    )
+
+    # 2. 挖空内腔（前壁厚 6 mm: X∈[132,138]，其余侧壁厚 4 mm，底板厚 6 mm）
+    cav_x0 = con_x0 + 6.0
+    cav_x1 = con_x1 - 4.0
+    cav_y0 = con_y0 + 4.0
+    cav_y1 = con_y1 - 4.0
+    cav = (
+        cq.Workplane("XY")
+        .workplane(offset=6.0)
+        .center(0.5 * (cav_x0 + cav_x1), 0.5 * (cav_y0 + cav_y1))
+        .rect(cav_x1 - cav_x0, cav_y1 - cav_y0)
+        .extrude(con_h)
+    )
+    console = console.cut(cav)
+
+    # 3. 前壁 4 × Ø4.4 mm M4 过孔
+    for hy, hz in P6B_MOUNT_HOLES_YZ:
+        console = console.cut(_extrude_x_cyl(con_x0 - 0.5, cav_x0 + 0.5, hy, hz, P5_JOINT_THROUGH_DIA))
+
+    # 4. DC-DC 模块两侧卡槽（内壁凹槽，宽 2.5 mm，X ∈ [142, 174]）
+    for sy in (con_y0 + 3.0, con_y1 - 3.0):
+        slot = (
+            cq.Workplane("XY")
+            .workplane(offset=16.0)
+            .center(0.5 * (con_x0 + con_x1), sy)
+            .rect(32.0, 2.5)
+            .extrude(con_h - 14.0)
+        )
+        console = console.cut(slot)
+
+    # 5. 0.28 寸双显电压电流表槽（45.5 × 26.5 mm，位于 -Y 外壁）
+    meter_cut = (
+        cq.Workplane("XZ")
+        .workplane(offset=con_y0 - 1.0)
+        .center(0.5 * (con_x0 + con_x1), 44.0)
+        .rect(45.5, 26.5)
+        .extrude(8.0)
+    )
+    console = console.cut(meter_cut)
+
+    # 6. 洞洞板底板 4 × M3 热熔螺母孔
+    for mx in (144.0, 172.0):
+        for my in (-54.0, -22.0):
+            console = console.cut(
+                cq.Workplane("XY")
+                .workplane(offset=2.0)
+                .center(mx, my)
+                .circle(HEAT_INSERT_M3_DIA / 2.0)
+                .extrude(5.0)
+            )
+
+    # 7. +Y 进线孔 (Ø10 mm) 与 +X 出线孔 (Ø8 mm)
+    wire_in = (
+        cq.Workplane("XZ")
+        .workplane(offset=con_y1 + 1.0)
+        .center(X_GEN, 22.0)
+        .circle(5.0)
+        .extrude(-8.0)
+    )
+    wire_out = _extrude_x_cyl(con_x1 - 5.0, con_x1 + 1.0, 0.5 * (con_y0 + con_y1), 22.0, 8.0)
+    console = console.cut(wire_in).cut(wire_out)
+
+    return console
 
 
 def build_P7_shift_gate_top_rail() -> cq.Workplane:
@@ -870,24 +989,27 @@ def orient_for_print(name: str, shape: cq.Workplane) -> cq.Workplane:
         # 齿轮类与转子保持架：轴线从全局 +X 转为竖直 +Z（平放打印，精度最高、免支撑）
         s = s.rotate((0, 0, 0), (0, 1, 0), -90.0)
     elif name in (
-        "P5_main_housing",
-        "P6_stator_housing_and_console",
+        "P5A_housing_u_body",
+        "P6A_stator_ring",
+        "P6B_electronics_console",
         "P7_shift_gate_top_rail",
         "P8_shift_slider_and_lever",
         "P10_tolerance_test_jig",
         "P15_coil_bobbin",
         "P16_winding_jig",
     ):
-        # 箱体/定子座/滑块/校准卡/线轴/绕线工装：本身底面即朝 -Z，无需翻转
+        # 箱体/定子座/电控盒/滑块/校准卡/线轴/绕线工装：本身底面即朝 -Z，无需翻转
         pass
     elif name in (
+        "P5B_housing_front_wall",
+        "P5C_housing_rear_wall",
         "P9_crank_arm",
         "P9_crank_handle",
         "P11_shift_fork_printed",
         "P12_bearing_plate_front_printed",
         "P13_bearing_plate_rear_printed",
     ):
-        # 摇臂、手柄及 P11/P12/P13 平板类零件：绕 Y 轴转 90° 平放（厚度方向沿 Z 轴，免支撑）
+        # 端壁、摇臂、手柄及 P11/P12/P13 平板类零件：绕 Y 轴转 90° 平放（厚度方向沿 Z 轴，免支撑）
         s = s.rotate((0, 0, 0), (0, 1, 0), 90.0)
 
     bb = s.val().BoundingBox()
@@ -900,8 +1022,11 @@ if __name__ == "__main__":
         "P2_gear_Z17_stage1": build_P2_gear_Z17_stage1(),
         "P3_triple_sliding_cluster": build_P3_triple_sliding_cluster(0.0),
         "P4_output_gear_cluster": build_P4_output_gear_cluster(),
-        "P5_main_housing": build_P5_main_housing(),
-        "P6_stator_housing_and_console": build_P6_stator_housing_and_console(),
+        "P5A_housing_u_body": build_P5A_housing_u_body(),
+        "P5B_housing_front_wall": build_P5B_housing_front_wall(),
+        "P5C_housing_rear_wall": build_P5C_housing_rear_wall(),
+        "P6A_stator_ring": build_P6A_stator_ring(),
+        "P6B_electronics_console": build_P6B_electronics_console(),
         "P7_shift_gate_top_rail": build_P7_shift_gate_top_rail(),
         "P8_shift_slider_and_lever": build_P8_shift_slider_and_lever(0.0),
         "P9_crank_arm": build_P9_crank_arm(),

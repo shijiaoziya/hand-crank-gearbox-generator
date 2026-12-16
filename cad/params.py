@@ -106,14 +106,34 @@ BOBBIN_FLANGE_T: float = 1.5
 BOBBIN_WINDOW_W: float = 17.0                           # 绕线窗宽 17.0 mm
 BOBBIN_WINDOW_D: float = 5.1                            # 绕线窗深 5.1 mm
 
-# P6_stator_housing_and_console（定子外环与左侧电控数显舱）
+# P6A_stator_ring 与 P6B_electronics_console（分体式定子外环 + 独立电控数显盒）
+P6A_X: tuple[float, float] = (132.0, 178.0)
+P6A_Y: tuple[float, float] = (-4.0, 113.0)
+P6A_Z: tuple[float, float] = (0.0, 152.0)
+P6A_FLANGE_HOLES_YZ: list[tuple[float, float]] = [
+    (35.0, 18.0),
+    (35.0, 142.0),
+    (103.0, 18.0),
+    (103.0, 142.0),
+]  # 与 M4B/P5C 右侧 4×M4 孔位完全对齐
+
 P6_STATOR_X: tuple[float, float] = (138.0, 178.0)
 P6_STATOR_R_IN: float = 57.5
 P6_STATOR_R_OUT: float = 70.0                           # Ø140.0 mm，底部延伸支撑脚至 Z = 0.0
 P6_CORE_SOCKET_DIA: float = 10.2                        # 9 个径向 Ø10.2 mm 铁芯插槽 (R ∈ [57.5, 65.5]，配 M3 锁紧孔)
 P6_CORE_SOCKET_R: tuple[float, float] = (57.5, 65.5)
-P6_CONSOLE_Y: tuple[float, float] = (-70.0, -5.0)
-P6_CONSOLE_X: tuple[float, float] = (132.0, 184.0)
+
+P6B_X: tuple[float, float] = (132.0, 184.0)
+P6B_Y: tuple[float, float] = (-70.0, -6.0)              # 距 P6A (-4.0) 留 2.0 mm 净空
+P6B_Z: tuple[float, float] = (0.0, 72.0)
+P6B_MOUNT_HOLES_YZ: list[tuple[float, float]] = [
+    (-58.0, 18.0),
+    (-58.0, 56.0),
+    (-17.0, 18.0),
+    (-17.0, 56.0),
+]  # 前壁 4×Ø4.4 mm M4 过孔，对应 P5C 后壁 4×Ø5.6×8.0 mm 热熔孔
+P6_CONSOLE_Y: tuple[float, float] = P6B_Y
+P6_CONSOLE_X: tuple[float, float] = P6B_X
 
 # P16_winding_jig（绕线工装）
 P16_CHUCK_DIA: float = 8.0                              # Ø8 mm 夹柄
@@ -174,9 +194,24 @@ ROD_HOLE_PRINT: float = ROD_DIA + 0.20  # 3D 打印端板 P12/P13 Ø6 导杆孔�
 M4_THROUGH_HOLE_PRINT: float = 4.3   # 3D 打印端板 P12/P13 M4 过孔（Ø4.3 mm）
 
 # 主箱体外部包络（适配拓竹 H2D Pro 300×320×325 mm 打印平台）
+# v1.1.0: P5 拆分为 P5A (U形主体 X∈[-4,124]) + P5B (前壁 X∈[-12,-4]) + P5C (后壁 X∈[124,132])
+# HOUSING_Y 向外各加厚 4.0 mm 至 (-162.0, 123.0)，内腔 Y∈[-152.0, 113.0] 保持不变，左右侧壁厚 10.0 mm
 HOUSING_X: tuple[float, float] = (-12.0, 132.0)         # 跨度 144 mm
-HOUSING_Y: tuple[float, float] = (-158.0, 119.0)        # 跨度 277 mm
+HOUSING_Y: tuple[float, float] = (-162.0, 123.0)        # 跨度 285 mm <= 300 mm
 HOUSING_Z: tuple[float, float] = (0.0, 158.0)           # 跨度 158 mm
+HOUSING_SIDE_WALL_T: float = 10.0                       # 左右侧壁厚 10.0 mm（保护 Ø5.6 M4 热熔孔）
+P5A_X: tuple[float, float] = (-4.0, 124.0)              # P5A U 形主体轴向区间
+P5_JOINT_HOLES_YZ: list[tuple[float, float]] = [
+    (-100.0, 4.0),
+    (60.0, 4.0),
+    (-157.0, 50.0),
+    (-157.0, 125.0),
+    (118.0, 50.0),
+    (118.0, 125.0),
+]  # P5A 两端 6×M4 热熔孔 (Ø5.6×8.0 mm)，P5B/P5C 对应 Ø4.4 mm 过孔 + Ø8.0×3.0 mm 沉头让位孔
+P5_JOINT_CBORE_DIA: float = 7.6                         # Ø7.6×3.0 mm 沉头让位孔（适配 M4 内六角 Ø7.0，且避免与 Z=0 底面相切）
+P5_JOINT_CBORE_DEPTH: float = 3.0
+P5_JOINT_THROUGH_DIA: float = 4.4
 
 # 顶部透明亚克力观察窗
 ACRYLIC_WINDOW_L: float = 240.0
