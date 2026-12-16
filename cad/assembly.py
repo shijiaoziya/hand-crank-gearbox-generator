@@ -33,6 +33,9 @@ from cad.params import (
     GEN_NUM_SLOTS,
     HOUSING_Z,
     L_INNER,
+    M1B_ID,
+    M1B_OD,
+    M1B_X,
     M2_BORE_ID,
     M2_DRUM_OD,
     M2_DRUM_W,
@@ -49,6 +52,7 @@ from cad.params import (
     S_MID_FLAT_ACROSS,
     S_MID_FLAT_DIA,
     S_MID_FLAT_X,
+    S_MID_REAR_DIA,
     SHAFT_DIA_STD,
     Y_IN,
     Y_MID,
@@ -64,6 +68,7 @@ from cad.parts_metal import (
     PLATE_Z_MAX,
     PLATE_Z_MIN,
     build_M1_intermediate_sliding_shaft,
+    build_M1B_rear_bushing,
     build_M2_rotor_yoke_flywheel,
     build_M3_shift_fork,
     build_M4_bearing_plate_front,
@@ -99,6 +104,7 @@ from cad.parts_printed import (
     build_P15_coil_bobbin,
     build_P16_winding_jig,
     build_P17_detent_bar,
+    build_P18_M1_rear_bushing,
     orient_for_print,
 )
 
@@ -139,6 +145,7 @@ def export_all_step_and_stl() -> dict[str, cq.Workplane]:
 
     metal_parts = {
         "M1_intermediate_sliding_shaft": build_M1_intermediate_sliding_shaft(),
+        "M1B_rear_bushing": build_M1B_rear_bushing(),
         "M2_rotor_yoke_flywheel": build_M2_rotor_yoke_flywheel(),
         "M3_shift_fork": build_M3_shift_fork(0.0),
         "M4_bearing_plate_front": build_M4_bearing_plate_front(),
@@ -176,6 +183,7 @@ def export_all_step_and_stl() -> dict[str, cq.Workplane]:
         "P15_coil_bobbin": build_P15_coil_bobbin(),
         "P16_winding_jig": build_P16_winding_jig(),
         "P17_detent_bar": build_P17_detent_bar(),
+        "P18_M1_rear_bushing": build_P18_M1_rear_bushing(),
     }
 
     all_parts: dict[str, cq.Workplane] = {}
@@ -195,7 +203,7 @@ def export_all_step_and_stl() -> dict[str, cq.Workplane]:
         "P": cq.Color(0.18, 0.52, 0.85, 1.0),
     }
     for name, wp in all_parts.items():
-        if name in ("P10_tolerance_test_jig", "P15_coil_bobbin", "P16_winding_jig"):
+        if name in ("P10_tolerance_test_jig", "P15_coil_bobbin", "P16_winding_jig", "P18_M1_rear_bushing"):
             continue
         col = color_map.get(name[0], cq.Color(0.5, 0.5, 0.5, 1.0))
         if name in ("P5A_housing_u_body", "P5B_housing_front_wall", "P5C_housing_rear_wall"):
@@ -278,11 +286,17 @@ def export_metal_dxf_drawings() -> None:
     segs = [
         (0.0, S_MID_FLAT_X[0] + x_off, SHAFT_DIA_STD),
         (S_MID_FLAT_X[0] + x_off, S_MID_FLAT_X[1] + x_off, S_MID_FLAT_DIA),
-        (S_MID_FLAT_X[1] + x_off, 128.0 + x_off, SHAFT_DIA_STD),
+        (S_MID_FLAT_X[1] + x_off, 128.0 + x_off, S_MID_REAR_DIA),
     ]
     for x0, x1, dia in segs:
         r = dia / 2.0
         msp.add_lwpolyline([(x0, -r), (x1, -r), (x1, r), (x0, r), (x0, -r)], dxfattribs={"layer": "OUTLINE"})
+    # M1B 后端过渡衬套外轮廓 (X ∈ [116, 128], Ø8.05/Ø10.00)
+    r_m1b = M1B_OD / 2.0
+    msp.add_lwpolyline(
+        [(M1B_X[0] + x_off, -r_m1b), (M1B_X[1] + x_off, -r_m1b), (M1B_X[1] + x_off, r_m1b), (M1B_X[0] + x_off, r_m1b), (M1B_X[0] + x_off, -r_m1b)],
+        dxfattribs={"layer": "DIM"},
+    )
     # 扁方棱线
     hf = S_MID_FLAT_ACROSS / 2.0
     msp.add_line((S_MID_FLAT_X[0] + x_off, hf), (S_MID_FLAT_X[1] + x_off, hf), dxfattribs={"layer": "OUTLINE"})
@@ -297,7 +311,11 @@ def export_metal_dxf_drawings() -> None:
     dx = math.sqrt(r12**2 - hf**2)
     msp.add_line((cx - dx, hf), (cx + dx, hf), dxfattribs={"layer": "OUTLINE"})
     msp.add_line((cx - dx, -hf), (cx + dx, -hf), dxfattribs={"layer": "OUTLINE"})
-    _add_dxf_text(msp, f"M1 中间滑移轴 (45钢调质) 总长 136.0 mm | 双扁方 {S_MID_FLAT_ACROSS:.1f} h9 / Ø{S_MID_FLAT_DIA:.1f} | 两端 Ø{SHAFT_DIA_STD:.0f} k6", (0.0, 18.0))
+    _add_dxf_text(
+        msp,
+        f"M1 中间滑移轴 (45钢调质) 总长 136.0 mm | 前端 Ø{SHAFT_DIA_STD:.0f} k6 | 双扁方 {S_MID_FLAT_ACROSS:.1f} h9 / Ø{S_MID_FLAT_DIA:.1f} | 后端 Ø{S_MID_REAR_DIA:.1f} + M1B 衬套 Ø{M1B_ID:.2f}/Ø{M1B_OD:.2f}×12",
+        (0.0, 18.0),
+    )
     doc.saveas(str(DXF_DIR / "M1_shaft.dxf"))
 
     # 2. M2_flywheel.dxf (正视图 + 阶梯剖视图：Ø56×24 导磁背铁鼓 + Ø26×6 前锁紧台肩)
@@ -379,16 +397,18 @@ def render_metal_blueprint_png() -> None:
             sp.set_color("#356196")
         ax.grid(True, color="#1D416E", linestyle=":", linewidth=0.6)
 
-    # 1. M1 中间滑移轴
+    # 1. M1 中间滑移轴 + M1B 后端过渡衬套
     ax = axes[0, 0]
-    style_ax(ax, "M1 中间滑移轴 (45钢调质) — 总长 136.0 mm")
-    for x0, x1, d in [(-8, S_MID_FLAT_X[0], SHAFT_DIA_STD), (S_MID_FLAT_X[0], S_MID_FLAT_X[1], S_MID_FLAT_DIA), (S_MID_FLAT_X[1], 128, SHAFT_DIA_STD)]:
+    style_ax(ax, "M1 中间滑移轴 (45钢) + M1B 后端衬套 — 总长 136.0 mm")
+    for x0, x1, d in [(-8, S_MID_FLAT_X[0], SHAFT_DIA_STD), (S_MID_FLAT_X[0], S_MID_FLAT_X[1], S_MID_FLAT_DIA), (S_MID_FLAT_X[1], 128, S_MID_REAR_DIA)]:
         ax.add_patch(patches.Rectangle((x0, -d / 2), x1 - x0, d, fill=False, edgecolor="#E6F1FF", lw=1.6))
+    ax.add_patch(patches.Rectangle((M1B_X[0], -M1B_OD / 2), M1B_X[1] - M1B_X[0], M1B_OD, fill=False, edgecolor="#9EE493", ls="--", lw=1.4))
     ax.plot([S_MID_FLAT_X[0], S_MID_FLAT_X[1]], [S_MID_FLAT_ACROSS / 2.0, S_MID_FLAT_ACROSS / 2.0], color="#7CC6FE", lw=1.1)
     ax.plot([S_MID_FLAT_X[0], S_MID_FLAT_X[1]], [-S_MID_FLAT_ACROSS / 2.0, -S_MID_FLAT_ACROSS / 2.0], color="#7CC6FE", lw=1.1)
     ax.axhline(0, color="#FF6B6B", ls="-.", lw=0.8)
-    ax.annotate("Ø10 k6", xy=(6, 5), xytext=(0, 11), color="#FFD166", fontsize=9, arrowprops=dict(arrowstyle="->", color="#FFD166"))
-    ax.annotate(f"Ø{S_MID_FLAT_DIA:.1f} / 双扁方 {S_MID_FLAT_ACROSS:.1f} h9", xy=(68, S_MID_FLAT_DIA / 2.0), xytext=(42, 12), color="#FFD166", fontsize=9, arrowprops=dict(arrowstyle="->", color="#FFD166"))
+    ax.annotate("前端 Ø10 k6", xy=(6, 5), xytext=(-4, 11), color="#FFD166", fontsize=9, arrowprops=dict(arrowstyle="->", color="#FFD166"))
+    ax.annotate(f"Ø{S_MID_FLAT_DIA:.1f} / 双扁方 {S_MID_FLAT_ACROSS:.1f} h9", xy=(68, S_MID_FLAT_DIA / 2.0), xytext=(38, 13), color="#FFD166", fontsize=9, arrowprops=dict(arrowstyle="->", color="#FFD166"))
+    ax.annotate(f"后端 Ø{S_MID_REAR_DIA:.1f} + M1B(Ø{M1B_ID:.2f}/Ø{M1B_OD:.0f})", xy=(122, -M1B_OD / 2.0), xytext=(82, -16), color="#9EE493", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#9EE493"))
     ax.set_xlim(-18, 138)
     ax.set_ylim(-20, 22)
 

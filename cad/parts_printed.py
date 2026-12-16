@@ -40,6 +40,7 @@ from cad.params import (
     HOUSING_Y,
     HOUSING_Z,
     L_INNER,
+    M1B_X,
     M4_THROUGH_HOLE_PRINT,
     P2_HUB_DIA,
     P2_HUB_LEN,
@@ -70,8 +71,6 @@ from cad.params import (
     P6_STATOR_R_IN,
     P6_STATOR_R_OUT,
     P6_STATOR_X,
-    P7_CBORE_DEPTH,
-    P7_CBORE_DIA,
     P7_HEIGHT,
     P7_HOLE_DIA,
     P7_HOLE_XS,
@@ -99,6 +98,8 @@ from cad.params import (
     P17_X,
     P17_Y,
     P17_Z,
+    P18_ID,
+    P18_OD,
     PLATE_FRONT_AL_X,
     PLATE_REAR_AL_X,
     ROD_DIA,
@@ -168,7 +169,7 @@ def build_P1_gear_Z64_input() -> cq.Workplane:
 
 
 def build_P2_gear_Z17_stage1() -> cq.Workplane:
-    """P2: 中间轴一级 17T 从动小齿轮（精确对齿相位，Ø25×7.5 mm 轮毂 + 1×M3 热熔顶丝孔）。"""
+    """P2: 中间轴一级 17T 从动小齿轮（精确对齿相位，Ø22×3.0 mm 轮毂 + Ø2.8 mm M3 顶丝孔，兼容 v1.0.0 已打印件）。"""
     phase = meshing_phase_deg(Z2, driver_phase_deg=90.0, z_driver=Z1)
     local = make_spur_gear(
         z=Z2,
@@ -179,26 +180,26 @@ def build_P2_gear_Z17_stage1() -> cq.Workplane:
         hub_length=P2_HUB_LEN,
     )
     g = orient_gear_to_global_x(local, X1_CENTER, Y_MID, Z_SHAFT, B1)
-    # 1×M3 热熔顶丝孔（Ø4.2 mm，位于 X=19.75，两侧轴向壁厚 1.65 mm）
+    # 1×M3 顶丝底孔 Ø2.8 mm（位于轮毂中心 X=17.5，兼容 v1.0.0）
     set_hole = (
         cq.Workplane("XY")
         .workplane(offset=Z_SHAFT)
         .center(X1_CENTER + B1 / 2.0 + P2_HUB_LEN / 2.0, Y_MID)
-        .circle(HEAT_INSERT_M3_DIA / 2.0)
+        .circle(2.8 / 2.0)
         .extrude(14.0)
     )
     return g.cut(set_hole)
 
 
 def build_P3_triple_sliding_cluster(shift_s: float = 0.0) -> cq.Workplane:
-    """P3: 35T/46T/53T 一体三联滑移齿轮（8.3 mm 双扁方孔 + Ø36×16 mm 拨叉腰槽）。"""
+    """P3: 35T/46T/53T 一体三联滑移齿轮（Ø12.3 / 8.3 mm 双扁方孔 + Ø36×16 mm 拨叉腰槽，兼容 v1.0.0 已打印件）。"""
     x_min = P3_CENTERS_S0[0] - B2 / 2.0 + shift_s   # 25.0 + s
     x_max = P3_CENTERS_S0[-1] + B2 / 2.0 + shift_s  # 74.0 + s
 
     # 主连接套筒（外径 Ø36 mm，贯穿整个三联包络，形成 35T-46T 隔套与 46T-53T 拨叉腰槽）
     sleeve = _extrude_x_cyl(x_min, x_max, Y_MID, Z_SHAFT, P3_GROOVE_DIA)
 
-    # 切出贯穿双扁方孔 (Ø13.8, 跨距 10.5 mm，可无阻穿过 Ø10 两端轴颈)
+    # 切出贯穿双扁方孔 (Ø12.3, 跨距 8.3 mm，可从 M1 后端 Ø8.0 无阻滑上轴)
     from cad.gears import make_double_flat_wire
 
     bore_local = make_double_flat_wire(
@@ -301,7 +302,8 @@ def build_P5A_housing_u_body() -> cq.Workplane:
     u_body = base.union(left_wall).union(right_wall)
 
     # 3. 顶部前后亚克力外缘压边 (Z ∈ [152.2, 158.0], X ∈ [-4.0, 0.2] 与 [119.8, 124.0])
-    #    及内侧亚克力四角支撑台 (Z ∈ [149.5, 155.0], X ∈ [0.2, 12.0] 与 [108.0, 119.8])
+    #    及仅四角独立亚克力支撑耳 (Z ∈ [149.5, 155.0], X ∈ [0.2, 12.0] 与 [108.0, 119.8],
+    #    Y ∈ [-152.0, -90.0] 与 [+50.0, +113.0]，中间 Y ∈ [-90.0, +50.0] 完全留空避让旧 P7 螺母)
     outer_beam_w = 4.2
     outer_z0 = 152.2
     front_beam = (
@@ -318,24 +320,20 @@ def build_P5A_housing_u_body() -> cq.Workplane:
         .rect(outer_beam_w, PLATE_Y_MAX - PLATE_Y_MIN)
         .extrude(hz1 - outer_z0)
     )
-    ledge_w = 11.8
+    u_body = u_body.union(front_beam).union(rear_beam)
+
     ledge_z0 = 149.5
     ledge_h = 5.5  # Z ∈ [149.5, 155.0]
-    front_ledge = (
-        cq.Workplane("XY")
-        .workplane(offset=ledge_z0)
-        .center(0.2 + ledge_w / 2.0, 0.5 * (PLATE_Y_MIN + PLATE_Y_MAX))
-        .rect(ledge_w, PLATE_Y_MAX - PLATE_Y_MIN)
-        .extrude(ledge_h)
-    )
-    rear_ledge = (
-        cq.Workplane("XY")
-        .workplane(offset=ledge_z0)
-        .center(119.8 - ledge_w / 2.0, 0.5 * (PLATE_Y_MIN + PLATE_Y_MAX))
-        .rect(ledge_w, PLATE_Y_MAX - PLATE_Y_MIN)
-        .extrude(ledge_h)
-    )
-    u_body = u_body.union(front_beam).union(rear_beam).union(front_ledge).union(rear_ledge)
+    for lx0, lx1 in ((0.2, 12.0), (108.0, 119.8)):
+        for ly0, ly1 in ((-152.0, -90.0), (50.0, 113.0)):
+            corner_ear = (
+                cq.Workplane("XY")
+                .workplane(offset=ledge_z0)
+                .center(0.5 * (lx0 + lx1), 0.5 * (ly0 + ly1))
+                .rect(lx1 - lx0, ly1 - ly0)
+                .extrude(ledge_h)
+            )
+            u_body = u_body.union(corner_ear)
 
     # 切出顶部亚克力观察窗让位台阶 (Z ∈ [155, 158], 240 × 124 mm + 0.4 mm 间隙)
     hx_center = 0.5 * (HOUSING_X[0] + HOUSING_X[1])
@@ -653,7 +651,7 @@ def build_P6B_electronics_console() -> cq.Workplane:
 
 
 def build_P7_shift_gate_top_rail() -> cq.Workplane:
-    """P7: 顶部浮雕 1-2-3-N 换挡导槽压条（Z ∈ [158, 165]，X ∈ [34, 110]，宽 42 mm，带 Ø6.5×2.5 沉头孔）。"""
+    """P7: 顶部浮雕 1-2-3-N 换挡导槽压条（v1.0.0 原版：Z ∈ [158, 165]，X ∈ [36, 112]，宽 36 mm，4×Ø3.4 过孔）。"""
     x0, x1 = P7_X
     z_bot = HOUSING_Z[1]  # 158.0
     rail_h = P7_HEIGHT
@@ -690,8 +688,7 @@ def build_P7_shift_gate_top_rail() -> cq.Workplane:
         )
         rail = rail.cut(notch)
 
-    # 4 角 M3 固定过孔 Ø3.4 mm + 顶面 Ø6.5×2.5 mm 沉头让位孔（Z ∈ [162.5, 165.0]）
-    cbore_z0 = z_bot + rail_h - P7_CBORE_DEPTH
+    # 4 角 M3 固定过孔 Ø3.4 mm (X ∈ {41.0, 107.0}, Y ∈ {-13.0, +13.0})
     for hx in P7_HOLE_XS:
         for hy in P7_HOLE_YS:
             rail = rail.cut(
@@ -701,26 +698,19 @@ def build_P7_shift_gate_top_rail() -> cq.Workplane:
                 .circle(P7_HOLE_DIA / 2.0)
                 .extrude(rail_h + 1.0)
             )
-            rail = rail.cut(
-                cq.Workplane("XY")
-                .workplane(offset=cbore_z0)
-                .center(hx, hy)
-                .circle(P7_CBORE_DIA / 2.0)
-                .extrude(P7_CBORE_DEPTH + 0.5)
-            )
 
     return rail
 
 
 def build_P8_shift_slider_and_lever(shift_s: float = 0.0) -> cq.Workplane:
-    """P8: Ø6 导杆滑块 + 下垂耳片(2×M3水平同轴锁紧) + Ø5 钢珠弹簧盲孔(Y∈[4,13]) + 球头拨杆。"""
+    """P8: Ø6 导杆滑块 (X∈[xc-10.0, xc+7.5]) + 下垂耳片(2×M3水平同轴) + Ø5 钢珠盲孔(Y∈[4,13]) + 球头拨杆。"""
     xc = 56.0 + shift_s
-    # 滑块主体（X ∈ [xc-10, xc+10], Y ∈ [-13, 13], Z ∈ [139, 154]）
+    # 滑块主体（X ∈ [xc-10.0, xc+7.5]，即宽 17.5 mm，中心 xc-1.25；N 挡最大 X=102.5 < 104.0，避让旧 P7 后侧 M3 螺母）
     slider = (
         cq.Workplane("XY")
         .workplane(offset=139.0)
-        .center(xc, Y_ROD)
-        .rect(20.0, 26.0)
+        .center(xc - 1.25, Y_ROD)
+        .rect(17.5, 26.0)
         .extrude(15.0)
     )
 
@@ -735,7 +725,7 @@ def build_P8_shift_slider_and_lever(shift_s: float = 0.0) -> cq.Workplane:
     slider = slider.union(droop_lug)
 
     # Ø6.2 mm 导杆滑移孔
-    slider = slider.cut(_extrude_x_cyl(xc - 11.0, xc + 11.0, Y_ROD, Z_ROD, ROD_DIA + 0.2))
+    slider = slider.cut(_extrude_x_cyl(xc - 11.0, xc + 8.5, Y_ROD, Z_ROD, ROD_DIA + 0.2))
 
     # 沿 X 方向开 2×Ø4.2 mm（深 6.5 mm）水平 M3 热熔孔于 (Y = ±8.0, Z = 135.5)，与 P11/M3 100% 同轴
     for hy in (-8.0, 8.0):
@@ -870,10 +860,10 @@ def build_P10_tolerance_test_jig() -> cq.Workplane:
         )
         card = card.cut(hole)
 
-    # 3× 双扁方滑移槽测试 10.4 / 10.5 / 10.6 (Ø13.8)
+    # 3× 双扁方滑移槽测试 8.2 / 8.3 / 8.4 (Ø12.3, 兼容 v1.0.0)
     from cad.gears import make_double_flat_wire
 
-    for idx, flat in enumerate([10.4, 10.5, 10.6]):
+    for idx, flat in enumerate([8.2, 8.3, 8.4]):
         cx = -42.0 + idx * 22.0
         slot = make_double_flat_wire(
             cq.Workplane("XY").workplane(offset=-0.5).center(cx, -14.0),
@@ -1181,6 +1171,14 @@ def build_P17_detent_bar() -> cq.Workplane:
     return bar
 
 
+def build_P18_M1_rear_bushing() -> cq.Workplane:
+    """P18: M1 后端 3D 打印备用过渡衬套（Ø8.15 内孔 / Ø10.05 外圆 / 长 12.0 mm，X ∈ [116.0, 128.0]）。"""
+    x0, x1 = M1B_X
+    outer = _extrude_x_cyl(x0, x1, Y_MID, Z_SHAFT, P18_OD)
+    bore = _extrude_x_cyl(x0 - 0.5, x1 + 0.5, Y_MID, Z_SHAFT, P18_ID)
+    return outer.cut(bore)
+
+
 def orient_for_print(name: str, shape: cq.Workplane) -> cq.Workplane:
     """
     将装配坐标系中的打印件旋转至拓竹 H2D Pro 最佳免支撑打印朝向，并使底面贴齐 Z=0。
@@ -1193,6 +1191,7 @@ def orient_for_print(name: str, shape: cq.Workplane) -> cq.Workplane:
         "P4_output_gear_cluster",
         "P14_rotor_magnet_cage",
         "P14B_magnet_retainer_cap",
+        "P18_M1_rear_bushing",
     ):
         # 齿轮类与转子保持架/压盖：轴线从全局 +X 转为竖直 +Z（平放打印，精度最高、免支撑）
         s = s.rotate((0, 0, 0), (0, 1, 0), -90.0)
@@ -1249,6 +1248,7 @@ if __name__ == "__main__":
         "P15_coil_bobbin": build_P15_coil_bobbin(),
         "P16_winding_jig": build_P16_winding_jig(),
         "P17_detent_bar": build_P17_detent_bar(),
+        "P18_M1_rear_bushing": build_P18_M1_rear_bushing(),
     }
     for k, v in all_p.items():
         bb = orient_for_print(k, v).val().BoundingBox()

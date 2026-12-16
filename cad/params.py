@@ -48,12 +48,20 @@ SHAFT_DIA_STD: float = 10.0          # 输入/输出/轴承位标准轴径 Ø10
 S_IN_FRONT_X: float = -38.0          # 前端伸出至 X=-38.0 装手摇曲柄
 S_IN_REAR_X: float = 128.0
 
-# 中间滑移轴 S_mid（金属件 M1）
-S_MID_FLAT_DIA: float = 13.5         # 中间段外圆 Ø13.5
-S_MID_FLAT_ACROSS: float = 10.2      # 对称双扁方跨距 10.2 mm（> Ø10.0 轴承位）
-S_MID_FLAT_X: tuple[float, float] = (24.0, 116.0)       # 双扁方覆括区间（仍低于 P3 X=25.0 1.0 mm）
-P3_BORE_DIA: float = 13.8            # 滑移齿轮双扁方外圆孔径 Ø13.8 mm
-P3_BORE_ACROSS: float = 10.5         # 滑移齿轮双扁方孔跨距（10.5 > Ø10.0 轴承位，可无阻穿过两头轴端）
+# 中间滑移轴 S_mid（金属件 M1 + 后端过渡衬套 M1B）— v1.2.0 零浪费兼容版
+S_MID_FLAT_DIA: float = 12.0         # 中间段外圆 Ø12.0（兼容已打印 v1.0.0 P3）
+S_MID_FLAT_ACROSS: float = 8.0       # 对称双扁方跨距 8.0 mm
+S_MID_FLAT_X: tuple[float, float] = (20.0, 116.0)       # 双扁方区间
+S_MID_REAR_DIA: float = 8.0          # M1 后端 X ∈ [116.0, 128.0] 车削至 Ø8.0 mm (< 8.3，P3 可从后端滑入)
+P3_BORE_DIA: float = 12.3            # 滑移齿轮双扁方外圆孔径 Ø12.3 mm（v1.0.0 原值）
+P3_BORE_ACROSS: float = 8.3          # 滑移齿轮双扁方孔跨距 8.3 mm（> S_MID_REAR_DIA=8.0）
+
+# M1B 后端过渡衬套（金属件）与 P18（3D打印备用衬套）
+M1B_X: tuple[float, float] = (116.0, 128.0)             # 长 12.0 mm，配合后 6000-2RS 轴承 [120, 128]
+M1B_ID: float = 8.05                                    # 金属衬套内孔 Ø8.05 mm
+M1B_OD: float = 10.00                                   # 金属衬套外圆 Ø10.00 mm
+P18_ID: float = 8.15                                    # 3D 打印备用衬套内孔 Ø8.15 mm
+P18_OD: float = 10.05                                   # 3D 打印备用衬套外圆 Ø10.05 mm
 
 # 输出轴 S_out 及后端自制 12 极 9 槽三相径向磁通发电机
 X_GEN: float = 158.0                 # 发电机磁路轴向中心
@@ -236,19 +244,17 @@ ACRYLIC_WINDOW_W: float = 124.0
 ACRYLIC_WINDOW_T: float = 3.0
 ACRYLIC_HOLE_DIA: float = 3.5        # 4 角 Ø3.5 mm 沉头孔
 
-P7_X: tuple[float, float] = (34.0, 110.0)
-P7_WIDTH: float = 42.0               # Y ∈ [-21.0, +21.0]
+P7_X: tuple[float, float] = (36.0, 112.0)
+P7_WIDTH: float = 36.0               # Y ∈ [-18.0, +18.0]（v1.0.0 原值，保住已打印 P7）
 P7_HEIGHT: float = 7.0               # Z ∈ [158.0, 165.0]
-P7_HOLE_XS: tuple[float, float] = (39.0, 103.5)
-P7_HOLE_YS: tuple[float, float] = (-16.5, 16.5)
+P7_HOLE_XS: tuple[float, float] = (41.0, 107.0)
+P7_HOLE_YS: tuple[float, float] = (-13.0, 13.0)
 P7_HOLE_DIA: float = 3.4             # 4 × Ø3.4 mm M3 过孔
-P7_CBORE_DIA: float = 6.5            # 顶面 Ø6.5 × 2.5 mm 沉头让位孔（夹持厚 7.5 mm，适配 M3×12）
-P7_CBORE_DEPTH: float = 2.5
 
-# P2 一级从动小齿轮轮毂与 P9 手摇手柄
-P2_HUB_DIA: float = 25.0
-P2_HUB_LEN: float = 7.5              # X ∈ [16.0, 23.5]，两侧轴向壁厚 (7.5-4.2)/2 = 1.65 mm
-P9_HANDLE_LEN: float = 90.0          # X ∈ [-128.0, -38.0]，M8×110 末端位于 X=-18.0 (距 P5B 挡边留 3.0 mm)
+# P2 一级从动小齿轮轮毂与 P9 手摇手柄（v1.0.0 原值，保住已打印 P2 与 P9_handle）
+P2_HUB_DIA: float = 22.0
+P2_HUB_LEN: float = 3.0              # X ∈ [16.0, 19.0]，Ø2.8 mm M3 顶丝孔
+P9_HANDLE_LEN: float = 85.0          # X ∈ [-123.0, -38.0]，配 3×M8 平垫片(4.8mm)后 M8×110 末端位于 X=-17.8 mm
 
 # 热熔螺母预留孔径
 HEAT_INSERT_M3_DIA: float = 4.2

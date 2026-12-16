@@ -34,6 +34,9 @@ from cad.params import (
     HOUSING_X,
     HOUSING_Y,
     HOUSING_Z,
+    M1B_ID,
+    M1B_OD,
+    M1B_X,
     M2_BORE_ID,
     M2_DRUM_OD,
     M2_DRUM_X,
@@ -60,6 +63,7 @@ from cad.params import (
     S_MID_FLAT_ACROSS,
     S_MID_FLAT_DIA,
     S_MID_FLAT_X,
+    S_MID_REAR_DIA,
     S_OUT_FRONT_X,
     S_OUT_REAR_X,
     SHAFT_DIA_STD,
@@ -105,15 +109,15 @@ def _extrude_x_cylinder(x0: float, x1: float, y: float, z: float, dia: float) ->
 
 
 def build_M1_intermediate_sliding_shaft() -> cq.Workplane:
-    """M1: Ø13.5 对称双扁方 (10.2 mm) 阶梯滑移轴，两端 Ø10 轴承颈及卡簧槽。"""
+    """M1: Ø12.0 对称双扁方 (8.0 mm) 阶梯滑移轴，前端 Ø10 轴承颈及卡簧槽，后端 Ø8.0 配合 M1B 衬套。"""
     x_front = BEARING_FRONT_X[0]   # -8.0
     x_rear = BEARING_REAR_X[1]     # 128.0
     flat_x0, flat_x1 = S_MID_FLAT_X  # (20.0, 116.0)
 
     # 1. 前端 Ø10 轴段 [-8.0, 20.0]
     front_seg = _extrude_x_cylinder(x_front, flat_x0, Y_MID, Z_SHAFT, SHAFT_DIA_STD)
-    # 2. 后端 Ø10 轴段 [116.0, 128.0]
-    rear_seg = _extrude_x_cylinder(flat_x1, x_rear, Y_MID, Z_SHAFT, SHAFT_DIA_STD)
+    # 2. 后端 Ø8.0 轴段 [116.0, 128.0]（< P3 8.3 mm，已打印 P3 可从后端顺利滑上轴）
+    rear_seg = _extrude_x_cylinder(flat_x1, x_rear, Y_MID, Z_SHAFT, S_MID_REAR_DIA)
 
     # 3. 中间 Ø12 双扁方滑移段 [20.0, 116.0]
     # 先在局部 XY 平面拉伸，再旋转至全局 +X，确保扁方方向与 P3 齿轮孔一致（法向沿 ±Y）
@@ -127,8 +131,8 @@ def build_M1_intermediate_sliding_shaft() -> cq.Workplane:
 
     shaft = front_seg.union(flat_seg).union(rear_seg)
 
-    # 4. 卡簧槽（外圆 Ø10 -> 槽底 Ø9.2，槽宽 1.2 mm），位于轴承内侧及 P2 两侧
-    groove_positions = [0.3, 16.5, 118.2]
+    # 4. 卡簧槽（前端 Ø10 -> 槽底 Ø9.2，槽宽 1.2 mm），位于前轴承内侧及 P2 两侧
+    groove_positions = [0.3, 16.5]
     for gx0 in groove_positions:
         ring_outer = _extrude_x_cylinder(gx0, gx0 + 1.2, Y_MID, Z_SHAFT, SHAFT_DIA_STD + 1.0)
         ring_inner = _extrude_x_cylinder(gx0, gx0 + 1.2, Y_MID, Z_SHAFT, SHAFT_DIA_STD - 0.8)
@@ -136,6 +140,14 @@ def build_M1_intermediate_sliding_shaft() -> cq.Workplane:
         shaft = shaft.cut(groove_cut)
 
     return shaft
+
+
+def build_M1B_rear_bushing() -> cq.Workplane:
+    """M1B: M1 后端过渡衬套（Ø8.05 内孔 / Ø10.00 外圆 / 长 12.0 mm，X ∈ [116.0, 128.0]，配合后 6000-2RS 轴承）。"""
+    x0, x1 = M1B_X
+    outer = _extrude_x_cylinder(x0, x1, Y_MID, Z_SHAFT, M1B_OD)
+    bore = _extrude_x_cylinder(x0 - 0.5, x1 + 0.5, Y_MID, Z_SHAFT, M1B_ID)
+    return outer.cut(bore)
 
 
 def build_M2_rotor_yoke_flywheel() -> cq.Workplane:
@@ -453,6 +465,7 @@ def build_REF_stator_cores() -> cq.Workplane:
 if __name__ == "__main__":
     parts = {
         "M1": build_M1_intermediate_sliding_shaft(),
+        "M1B": build_M1B_rear_bushing(),
         "M2": build_M2_rotor_yoke_flywheel(),
         "M3": build_M3_shift_fork(0.0),
         "M4_front": build_M4_bearing_plate_front(),

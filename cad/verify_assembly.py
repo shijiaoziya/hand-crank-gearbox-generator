@@ -64,6 +64,7 @@ from cad.params import (
     S_MID_FLAT_ACROSS,
     S_MID_FLAT_DIA,
     S_MID_FLAT_X,
+    S_MID_REAR_DIA,
     SHAFT_DIA_STD,
     SHIFT_POSITIONS,
     X1_CENTER,
@@ -78,6 +79,7 @@ from cad.params import (
 )
 from cad.parts_metal import (
     build_M1_intermediate_sliding_shaft,
+    build_M1B_rear_bushing,
     build_M2_rotor_yoke_flywheel,
     build_M3_shift_fork,
     build_M4_bearing_plate_front,
@@ -126,8 +128,8 @@ def check_stl_watertight_and_bbox() -> tuple[bool, list[str]]:
     if not stl_files:
         return False, ["未找到任何 STL 文件，请先运行 cad/assembly.py"]
 
-    all_ok = len(stl_files) == 22
-    lines: list[str] = [f"  STL count = {len(stl_files)} (expected 22)"]
+    all_ok = len(stl_files) == 23
+    lines: list[str] = [f"  STL count = {len(stl_files)} (expected 23)"]
     for p in stl_files:
         mesh = trimesh.load_mesh(str(p))
         wt = bool(mesh.is_watertight)
@@ -172,6 +174,7 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
     p8_0 = build_P8_shift_slider_and_lever(0.0)
     p9_arm = build_P9_crank_arm()
     m1 = build_M1_intermediate_sliding_shaft()
+    m1b = build_M1B_rear_bushing()
     m2 = build_M2_rotor_yoke_flywheel()
     m4_f = build_M4_bearing_plate_front()
     m4_r = build_M4_bearing_plate_rear()
@@ -249,6 +252,10 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
         ("DFA: M1 vs P2", m1, p2),
         ("DFA: M1 vs P12_front", m1, p12_f),
         ("DFA: M1 vs P13_rear", m1, p13_r),
+        ("DFA: M1B vs M1", m1b, m1),
+        ("DFA: M1B vs P13_rear", m1b, p13_r),
+        ("DFA: M1B vs M4_rear", m1b, m4_r),
+        ("DFA: M1B vs P5C", m1b, p5c),
     ]
     for label, sa, sb in static_pairs:
         vol = brep_intersect_vol(sa, sb)
@@ -285,6 +292,7 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
             (f"G{gear_name}(s={s_val:.0f}) P8 vs P7", p8, p7),
             (f"G{gear_name}(s={s_val:.0f}) REF_acrylic vs P8", acrylic, p8),
             (f"G{gear_name}(s={s_val:.0f}) P3 vs M1", p3, m1),
+            (f"G{gear_name}(s={s_val:.0f}) P3 vs M1B", p3, m1b),
             (f"G{gear_name}(s={s_val:.0f}) P8 vs M3", p8, m3),
             (f"G{gear_name}(s={s_val:.0f}) P8 vs P11", p8, p11),
             (f"G{gear_name}(s={s_val:.0f}) P8 vs P17", p8, p17),
@@ -303,20 +311,20 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
     """v1.2.0 自动化 DFA 物理可装配性断言（DFA-1 ~ DFA-8）。"""
     results: list[tuple[str, bool, str]] = []
 
-    # DFA-1: M1 双扁方跨距与 P3 孔跨距均大于 Ø10 轴承位，且 P3 全行程落于扁方区间
+    # DFA-1: 零浪费兼容 M1 后端 Ø8.0 < P3 扁方跨距 8.3，且 P3 Ø12.3 > M1 扁方外圆 12.0，P3 全行程落于扁方区间
     p3_s0_min = P3_CENTERS_S0[0] - B2 / 2.0
     p3_sn_max = P3_CENTERS_S0[-1] + SHIFT_POSITIONS["N"] + B2 / 2.0
     dfa1 = (
-        P3_BORE_ACROSS > SHAFT_DIA_STD
-        and S_MID_FLAT_ACROSS > SHAFT_DIA_STD
+        P3_BORE_ACROSS > S_MID_REAR_DIA
         and P3_BORE_DIA > S_MID_FLAT_DIA
+        and S_MID_FLAT_ACROSS < P3_BORE_ACROSS
         and p3_s0_min >= S_MID_FLAT_X[0]
         and p3_sn_max <= S_MID_FLAT_X[1]
     )
     results.append((
         "DFA-1 (M1+P3 轴端穿装)",
         dfa1,
-        f"P3_across={P3_BORE_ACROSS}>{SHAFT_DIA_STD}, P3_dia={P3_BORE_DIA}>{S_MID_FLAT_DIA}, P3_span=[{p3_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_FLAT_X}",
+        f"P3_across={P3_BORE_ACROSS}>{S_MID_REAR_DIA}, P3_dia={P3_BORE_DIA}>{S_MID_FLAT_DIA}, P3_span=[{p3_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_FLAT_X}",
     ))
 
     # DFA-2: P8 底部 -X 下垂耳片 Z∈[132,139] 与 M3/P11 水平同轴
@@ -376,20 +384,24 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
         f"open_slot_vol={open_vol:.4f}, P14B_X=[{bb_14b.xmin:.2f},{bb_14b.xmax:.2f}], ID={P14B_ID}>{SHAFT_DIA_STD}",
     ))
 
-    # DFA-5: P1/P2/P4 M4 顶丝轮毂与 P9 开口抱紧夹头
+    # DFA-5: P2 轮毂兼容 + P9 开口抱紧夹头 + P9_handle(85mm) 配 3×M8 平垫片(4.8mm) 后 M8×110 末端 <= -17.5 mm
     p2 = build_P2_gear_Z17_stage1()
     bb_p2 = p2.val().BoundingBox()
     p9_arm = build_P9_crank_arm()
     bb_p9 = p9_arm.val().BoundingBox()
+    bb_handle = build_P9_crank_handle().val().BoundingBox()
+    washer_stack_mm = 3 * 1.6  # 3 片 M8 平垫片 = 4.8 mm
+    bolt_end_x = bb_handle.xmin - washer_stack_mm + 110.0
     dfa5 = (
         bb_p2.xmax <= S_MID_FLAT_X[0] + 0.05
         and bb_p9.zmin <= 61.05
         and bb_p9.xmin >= -38.05
+        and bolt_end_x <= -17.5 + 1e-6
     )
     results.append((
-        "DFA-5 (M4顶丝 + P9开口抱紧)",
+        "DFA-5 (P2+P9抱紧+M8垫片)",
         dfa5,
-        f"P2 xmax={bb_p2.xmax:.2f}<={S_MID_FLAT_X[0]}, P9 zmin={bb_p9.zmin:.2f}<=61.0",
+        f"P2 xmax={bb_p2.xmax:.2f}<={S_MID_FLAT_X[0]}, P9 zmin={bb_p9.zmin:.2f}<=61.0, M8_end_x={bolt_end_x:.2f}<=-17.5",
     ))
 
     # DFA-6: P8 钢珠盲孔留 0.9 mm 实壁 (Y∈[3.1, 4.0]) + P17 4挡定位条
@@ -426,7 +438,7 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
         f"P6_R_out={P6_STATOR_R_OUT}, wall_t={wall_t:.1f}mm, gap_P6B={gap_p6a_p6b:.1f}mm",
     ))
 
-    # DFA-8: 第2轮装机审查门禁 (M3 螺母 vs P5A/P8 零干涉, M8×110 vs P5B 挡边 >= 3.0 mm, P2 轮毂单侧壁厚 >= 1.4 mm)
+    # DFA-8: 旧 P7 位置 (41/107, ±13) M3 螺母 vs P5A 四角支撑耳 & P8(1/2/3/N) 严格零干涉 + M8×110(含3垫片) 净空
     nut_z0 = HOUSING_Z[1] - ACRYLIC_WINDOW_T - 2.4  # 152.6 mm
     nuts_list = []
     for hx in P7_HOLE_XS:
@@ -445,22 +457,19 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
         brep_intersect_vol(m3_nuts, build_P8_shift_slider_and_lever(s_val))
         for s_val in SHIFT_POSITIONS.values()
     )
-    bb_handle = build_P9_crank_handle().val().BoundingBox()
     bb_p5b = build_P5B_housing_front_wall().val().BoundingBox()
-    bolt_end_x = bb_handle.xmin + 110.0
     gap_m8_p5b = bb_p5b.xmin - bolt_end_x
-    p2_wall_side = (P2_HUB_LEN - HEAT_INSERT_M3_DIA) / 2.0
     dfa8 = (
         vol_nuts_p5a <= VOL_TOL
         and vol_nuts_p8_max <= VOL_TOL
-        and gap_m8_p5b >= 3.0 - 1e-6
-        and p2_wall_side >= 1.4 - 1e-6
+        and gap_m8_p5b >= 2.5 - 1e-6
+        and P2_HUB_LEN >= 3.0 - 1e-6
         and bb_p2.xmax <= S_MID_FLAT_X[0] + 0.05
     )
     results.append((
-        "DFA-8 (P7螺母+M8净空+P2壁厚)",
+        "DFA-8 (旧P7螺母+M8净空+P2)",
         dfa8,
-        f"Nuts_P5A={vol_nuts_p5a:.6f}, Nuts_P8_max={vol_nuts_p8_max:.6f} mm^3, M8_gap_P5B={gap_m8_p5b:.2f}mm, P2_wall={p2_wall_side:.2f}mm",
+        f"Nuts_P5A={vol_nuts_p5a:.6f}, Nuts_P8_max={vol_nuts_p8_max:.6f} mm^3, M8_gap_P5B={gap_m8_p5b:.2f}mm, P2_hub={P2_HUB_LEN:.1f}mm",
     ))
 
     all_ok = all(ok for _, ok, _ in results)

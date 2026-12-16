@@ -28,6 +28,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from cad.parts_metal import (  # noqa: E402
     build_M1_intermediate_sliding_shaft,
+    build_M1B_rear_bushing,
     build_M2_rotor_yoke_flywheel,
     build_M3_shift_fork,
     build_M4_bearing_plate_front,
@@ -74,6 +75,7 @@ PRINTED_PARTS: list[tuple[str, str, int, np.ndarray]] = [
     ("P15_coil_bobbin", "工字绕线骨架 (9槽专用)", 9, C_GEN),
     ("P16_winding_jig", "手电钻快速绕线工装", 1, C_MECH),
     ("P17_detent_bar", "4挡钢珠定位条 (1/2/3/N)", 1, C_MECH),
+    ("P18_M1_rear_bushing", "M1 后端打印备用衬套 (Ø8.15/Ø10.05)", 1, C_MECH),
 ]
 
 # 5 个金属加工件元数据：(名称, 中文名, 需求说明, 构建函数, 金属色RGB)
@@ -86,6 +88,13 @@ METAL_PARTS: list[tuple[str, str, str, object, np.ndarray]] = [
         "中间滑移双扁方轴",
         "必做核心件 (×1) · 45钢车铣",
         build_M1_intermediate_sliding_shaft,
+        C_STEEL,
+    ),
+    (
+        "M1B_rear_bushing",
+        "M1 后端过渡衬套 (Ø8.05/Ø10×12)",
+        "必做核心件 (×1) · 45钢/黄铜车削",
+        build_M1B_rear_bushing,
         C_STEEL,
     ),
     (
@@ -392,12 +401,12 @@ def main() -> int:
         out_path=CATALOG_PRINTED_PATH,
         cols=6,
         rows=4,
-        header_title="拓竹 H2D Pro 全套 3D 打印件图鉴 (22 种 STL / 共 30 个实体件)",
-        header_subtitle="三挡+空挡手摇发电变速箱 · P1–P17 全部打印件 · 橙=齿轮  蓝=箱体/基准板  青=换挡/曲柄/工装  靛=发电机骨架",
+        header_title="拓竹 H2D Pro 全套 3D 打印件图鉴 (23 种 STL / 共 31 个实体件)",
+        header_subtitle="三挡+空挡手摇发电变速箱 · P1–P18 全部打印件 · 橙=齿轮  蓝=箱体/基准板  青=换挡/曲柄/工装  靛=发电机骨架",
         summary_lines=[
             "• 平台要求：Bambu Lab H2D Pro (300×320×325 mm)",
             "• 关键必打数量：P15_coil_bobbin 需打印 9 个，其余各 1 个",
-            "• 公差先行：先打 P10 校准卡验证 Ø26.15 轴承孔与 10.5 扁方槽",
+            "• 公差先行：先打 P10 校准卡验证 Ø26.15 轴承孔与 8.3 扁方槽",
             "• 黄金懒人高分组合：P11/P12/P13 默认替代金属件 M3/M4",
             "• 整盘工程：output/3mf/bambu_h2d_pro_all_printed.3mf",
             "• 详细切片参数见：docs/02_拓竹H2D_Pro打印与切片指南.md",
@@ -425,12 +434,12 @@ def main() -> int:
         out_path=CATALOG_METAL_PATH,
         cols=3,
         rows=2,
-        header_title="金工车间金属加工件图鉴 (M1–M4 共 5 件)",
-        header_subtitle="黄金懒人高分组合：必做 M1 + M2 核心 2 件；M3/M4 为可选金属升级件（默认可由 3D 打印 P11/P12/P13 替代）",
+        header_title="金工车间金属加工件图鉴 (M1–M4 共 6 件)",
+        header_subtitle="黄金懒人高分组合：必做 M1 + M1B + M2 核心 3 件；M3/M4 为可选金属升级件（默认可由 3D 打印 P11/P12/P13 替代）",
         summary_lines=[
-            "• 必做核心 2 件：",
-            "  1) M1 中间滑移双扁方轴 (45钢车+铣, Ø13.5/10.2mm扁方)",
-            "  2) M2 导磁背铁飞轮 (45钢车+钻攻, Ø56×24+Ø26×6)",
+            "• 必做核心 3 件：",
+            "  1) M1 中间滑移双扁方轴 (45钢车+铣, Ø12.0/8.0mm扁方+后端Ø8)",
+            "  2) M1B 后端过渡衬套 (Ø8.05/Ø10×12) + M2 导磁背铁飞轮 (Ø56×24)",
             "• 可选升级件 (若机床空余可加工)：",
             "  3) M3 线切割拨叉 / M4A·M4B 6061铝基准板",
             "• 工艺卡与 DXF：docs/03_金工车间加工工艺卡.md",
@@ -439,7 +448,7 @@ def main() -> int:
     print(f"  [OK] 金属件总览图鉴 -> {CATALOG_METAL_PATH}")
 
     elapsed = time.perf_counter() - t0
-    print(f"\n全部 27 张单件图 + 2 张总览图鉴生成完成，总耗时: {elapsed:.2f} s")
+    print(f"\n全部 29 张单件图 + 2 张总览图鉴生成完成，总耗时: {elapsed:.2f} s")
     return 0
 
 
