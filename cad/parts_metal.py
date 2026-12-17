@@ -63,7 +63,12 @@ from cad.params import (
     S_MID_FLAT_ACROSS,
     S_MID_FLAT_DIA,
     S_MID_FLAT_X,
+    S_MID_GROOVE_DIA,
+    S_MID_GROOVE_W,
+    S_MID_GROOVE_X0S,
+    S_MID_MID_X,
     S_MID_REAR_DIA,
+    S_MID_ROUND_X,
     S_OUT_FRONT_X,
     S_OUT_REAR_X,
     SHAFT_DIA_STD,
@@ -109,18 +114,17 @@ def _extrude_x_cylinder(x0: float, x1: float, y: float, z: float, dia: float) ->
 
 
 def build_M1_intermediate_sliding_shaft() -> cq.Workplane:
-    """M1: Ø12.0 对称双扁方 (8.0 mm) 阶梯滑移轴，前端 Ø10 轴承颈及卡簧槽，后端 Ø8.0 配合 M1B 衬套。"""
-    x_front = BEARING_FRONT_X[0]   # -8.0
-    x_rear = BEARING_REAR_X[1]     # 128.0
-    flat_x0, flat_x1 = S_MID_FLAT_X  # (20.0, 116.0)
+    """M1: 4段阶梯滑移轴（前端Ø10[-8,24] + 中左纯圆Ø16[24,58] + 中右双扁Ø16/12[58,114] + 后端Ø10[114,128]），含两道3.2mm宽槽。"""
+    x_front = BEARING_FRONT_X[0]     # -8.0
+    x_rear = BEARING_REAR_X[1]       # 128.0
+    round_x0, round_x1 = S_MID_ROUND_X  # (24.0, 58.0)
+    flat_x0, flat_x1 = S_MID_FLAT_X     # (58.0, 114.0)
 
-    # 1. 前端 Ø10 轴段 [-8.0, 20.0]
-    front_seg = _extrude_x_cylinder(x_front, flat_x0, Y_MID, Z_SHAFT, SHAFT_DIA_STD)
-    # 2. 后端 Ø8.0 轴段 [116.0, 128.0]（< P3 8.3 mm，已打印 P3 可从后端顺利滑上轴）
-    rear_seg = _extrude_x_cylinder(flat_x1, x_rear, Y_MID, Z_SHAFT, S_MID_REAR_DIA)
-
-    # 3. 中间 Ø12 双扁方滑移段 [20.0, 116.0]
-    # 先在局部 XY 平面拉伸，再旋转至全局 +X，确保扁方方向与 P3 齿轮孔一致（法向沿 ±Y）
+    # 1. 前端 Ø10.0 轴段 [-8.0, 24.0] (32 mm)
+    front_seg = _extrude_x_cylinder(x_front, round_x0, Y_MID, Z_SHAFT, SHAFT_DIA_STD)
+    # 2. 中左纯圆 Ø16.0 轴段 [24.0, 58.0] (34 mm)
+    round_seg = _extrude_x_cylinder(round_x0, round_x1, Y_MID, Z_SHAFT, S_MID_FLAT_DIA)
+    # 3. 中右双扁 Ø16.0 / 12.0 滑移段 [58.0, 114.0] (56 mm)
     flat_local = make_double_flat_wire(
         cq.Workplane("XY"), S_MID_FLAT_DIA, S_MID_FLAT_ACROSS
     ).extrude(flat_x1 - flat_x0)
@@ -128,14 +132,15 @@ def build_M1_intermediate_sliding_shaft() -> cq.Workplane:
         flat_local.rotate((0, 0, 0), (0, 1, 0), 90.0)
         .translate((flat_x0, Y_MID, Z_SHAFT))
     )
+    # 4. 后端 Ø10.0 轴段 [114.0, 128.0] (14 mm，直接进后 6000-2RS 轴承)
+    rear_seg = _extrude_x_cylinder(flat_x1, x_rear, Y_MID, Z_SHAFT, S_MID_REAR_DIA)
 
-    shaft = front_seg.union(flat_seg).union(rear_seg)
+    shaft = front_seg.union(round_seg).union(flat_seg).union(rear_seg)
 
-    # 4. 卡簧槽（前端 Ø10 -> 槽底 Ø9.2，槽宽 1.2 mm），位于前轴承内侧及 P2 两侧
-    groove_positions = [0.3, 16.5]
-    for gx0 in groove_positions:
-        ring_outer = _extrude_x_cylinder(gx0, gx0 + 1.2, Y_MID, Z_SHAFT, SHAFT_DIA_STD + 1.0)
-        ring_inner = _extrude_x_cylinder(gx0, gx0 + 1.2, Y_MID, Z_SHAFT, SHAFT_DIA_STD - 0.8)
+    # 5. 两道槽：位置 S_MID_GROOVE_X0S (1.5, 19.5)，宽 S_MID_GROOVE_W (3.2)，槽底 S_MID_GROOVE_DIA (9.0)
+    for gx0 in S_MID_GROOVE_X0S:
+        ring_outer = _extrude_x_cylinder(gx0, gx0 + S_MID_GROOVE_W, Y_MID, Z_SHAFT, SHAFT_DIA_STD + 1.0)
+        ring_inner = _extrude_x_cylinder(gx0, gx0 + S_MID_GROOVE_W, Y_MID, Z_SHAFT, S_MID_GROOVE_DIA)
         groove_cut = ring_outer.cut(ring_inner)
         shaft = shaft.cut(groove_cut)
 
@@ -177,10 +182,10 @@ def build_M2_rotor_yoke_flywheel() -> cq.Workplane:
     )
     set_y = (
         cq.Workplane("XZ")
-        .workplane(offset=Y_OUT)
+        .workplane(offset=-Y_OUT)
         .center(M2_SETSCREW_X, Z_SHAFT)
         .circle(3.3 / 2.0)
-        .extrude(-(r_sh + 2.0))
+        .extrude(r_sh + 2.0)
     )
     fw = fw.cut(set_z).cut(set_y)
 

@@ -35,14 +35,17 @@ from cad.params import (
     HOUSING_X,
     HOUSING_Y,
     HOUSING_Z,
+    M2_BORE_ID,
     M2_DRUM_OD,
     M2_DRUM_X,
+    M2_SETSCREW_X,
     M2_SHOULDER_OD,
     M2_SHOULDER_X,
     P2_HUB_LEN,
     P3_BORE_ACROSS,
     P3_BORE_DIA,
     P3_CENTERS_S0,
+    P3_FLAT_BORE_LEN,
     P3_GROOVE_X_S0,
     P3_TEETH,
     P4_CENTERS,
@@ -64,9 +67,14 @@ from cad.params import (
     S_MID_FLAT_ACROSS,
     S_MID_FLAT_DIA,
     S_MID_FLAT_X,
+    S_MID_GROOVE_W,
+    S_MID_GROOVE_X0S,
+    S_MID_MID_X,
     S_MID_REAR_DIA,
+    S_MID_ROUND_X,
     SHAFT_DIA_STD,
     SHIFT_POSITIONS,
+    WALL_REAR_3DP_X,
     X1_CENTER,
     Y_IN,
     Y_MID,
@@ -79,7 +87,6 @@ from cad.params import (
 )
 from cad.parts_metal import (
     build_M1_intermediate_sliding_shaft,
-    build_M1B_rear_bushing,
     build_M2_rotor_yoke_flywheel,
     build_M3_shift_fork,
     build_M4_bearing_plate_front,
@@ -128,8 +135,8 @@ def check_stl_watertight_and_bbox() -> tuple[bool, list[str]]:
     if not stl_files:
         return False, ["未找到任何 STL 文件，请先运行 cad/assembly.py"]
 
-    all_ok = len(stl_files) == 23
-    lines: list[str] = [f"  STL count = {len(stl_files)} (expected 23)"]
+    all_ok = len(stl_files) == 22
+    lines: list[str] = [f"  STL count = {len(stl_files)} (expected 22)"]
     for p in stl_files:
         mesh = trimesh.load_mesh(str(p))
         wt = bool(mesh.is_watertight)
@@ -174,7 +181,6 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
     p8_0 = build_P8_shift_slider_and_lever(0.0)
     p9_arm = build_P9_crank_arm()
     m1 = build_M1_intermediate_sliding_shaft()
-    m1b = build_M1B_rear_bushing()
     m2 = build_M2_rotor_yoke_flywheel()
     m4_f = build_M4_bearing_plate_front()
     m4_r = build_M4_bearing_plate_rear()
@@ -252,10 +258,6 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
         ("DFA: M1 vs P2", m1, p2),
         ("DFA: M1 vs P12_front", m1, p12_f),
         ("DFA: M1 vs P13_rear", m1, p13_r),
-        ("DFA: M1B vs M1", m1b, m1),
-        ("DFA: M1B vs P13_rear", m1b, p13_r),
-        ("DFA: M1B vs M4_rear", m1b, m4_r),
-        ("DFA: M1B vs P5C", m1b, p5c),
     ]
     for label, sa, sb in static_pairs:
         vol = brep_intersect_vol(sa, sb)
@@ -292,7 +294,6 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
             (f"G{gear_name}(s={s_val:.0f}) P8 vs P7", p8, p7),
             (f"G{gear_name}(s={s_val:.0f}) REF_acrylic vs P8", acrylic, p8),
             (f"G{gear_name}(s={s_val:.0f}) P3 vs M1", p3, m1),
-            (f"G{gear_name}(s={s_val:.0f}) P3 vs M1B", p3, m1b),
             (f"G{gear_name}(s={s_val:.0f}) P8 vs M3", p8, m3),
             (f"G{gear_name}(s={s_val:.0f}) P8 vs P11", p8, p11),
             (f"G{gear_name}(s={s_val:.0f}) P8 vs P17", p8, p17),
@@ -308,23 +309,33 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
 
 
 def check_dfa_assertions() -> tuple[bool, list[str]]:
-    """v1.2.0 自动化 DFA 物理可装配性断言（DFA-1 ~ DFA-8）。"""
+    """v1.2.2 自动化 DFA 物理可装配性断言（DFA-1 ~ DFA-9）。"""
     results: list[tuple[str, bool, str]] = []
 
-    # DFA-1: 零浪费兼容 M1 后端 Ø8.0 < P3 扁方跨距 8.3，且 P3 Ø12.3 > M1 扁方外圆 12.0，P3 全行程落于扁方区间
+    # DFA-1: P3 后端 Ø16.3/12.3 双扁孔从 M1 后端 Ø10 滑入，全 4 挡整体在 [24, 114] 内且后端 12 mm 扁孔全程在 [58, 114] 内；P2 不与两道宽槽及 Ø16 台肩干涉
     p3_s0_min = P3_CENTERS_S0[0] - B2 / 2.0
+    p3_s0_max = P3_CENTERS_S0[-1] + B2 / 2.0
     p3_sn_max = P3_CENTERS_S0[-1] + SHIFT_POSITIONS["N"] + B2 / 2.0
+    p3_flat_s0_min = p3_s0_max - P3_FLAT_BORE_LEN
+    p2_bb = build_P2_gear_Z17_stage1().val().BoundingBox()
+    g1_end = S_MID_GROOVE_X0S[0] + S_MID_GROOVE_W
+    g2_start = S_MID_GROOVE_X0S[1]
     dfa1 = (
         P3_BORE_ACROSS > S_MID_REAR_DIA
         and P3_BORE_DIA > S_MID_FLAT_DIA
         and S_MID_FLAT_ACROSS < P3_BORE_ACROSS
-        and p3_s0_min >= S_MID_FLAT_X[0]
+        and p3_s0_min >= S_MID_MID_X[0]
+        and p3_sn_max <= S_MID_MID_X[1]
+        and p3_flat_s0_min >= S_MID_FLAT_X[0]
         and p3_sn_max <= S_MID_FLAT_X[1]
+        and p2_bb.xmin >= g1_end - 1e-6
+        and p2_bb.xmax <= g2_start + 1e-6
+        and p2_bb.xmax <= S_MID_MID_X[0] + 1e-6
     )
     results.append((
-        "DFA-1 (M1+P3 轴端穿装)",
+        "DFA-1 (M1+P3+P2 穿装与槽位)",
         dfa1,
-        f"P3_across={P3_BORE_ACROSS}>{S_MID_REAR_DIA}, P3_dia={P3_BORE_DIA}>{S_MID_FLAT_DIA}, P3_span=[{p3_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_FLAT_X}",
+        f"P3_across={P3_BORE_ACROSS}>{S_MID_REAR_DIA}, P3=[{p3_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_MID_X}, flat=[{p3_flat_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_FLAT_X}, P2=[{p2_bb.xmin:.1f},{p2_bb.xmax:.1f}]",
     ))
 
     # DFA-2: P8 底部 -X 下垂耳片 Z∈[132,139] 与 M3/P11 水平同轴
@@ -393,7 +404,7 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
     washer_stack_mm = 3 * 1.6  # 3 片 M8 平垫片 = 4.8 mm
     bolt_end_x = bb_handle.xmin - washer_stack_mm + 110.0
     dfa5 = (
-        bb_p2.xmax <= S_MID_FLAT_X[0] + 0.05
+        bb_p2.xmax <= S_MID_MID_X[0] + 0.05
         and bb_p9.zmin <= 61.05
         and bb_p9.xmin >= -38.05
         and bolt_end_x <= -17.5 + 1e-6
@@ -464,12 +475,50 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
         and vol_nuts_p8_max <= VOL_TOL
         and gap_m8_p5b >= 2.5 - 1e-6
         and P2_HUB_LEN >= 3.0 - 1e-6
-        and bb_p2.xmax <= S_MID_FLAT_X[0] + 0.05
+        and bb_p2.xmax <= S_MID_MID_X[0] + 0.05
     )
     results.append((
         "DFA-8 (旧P7螺母+M8净空+P2)",
         dfa8,
         f"Nuts_P5A={vol_nuts_p5a:.6f}, Nuts_P8_max={vol_nuts_p8_max:.6f} mm^3, M8_gap_P5B={gap_m8_p5b:.2f}mm, P2_hub={P2_HUB_LEN:.1f}mm",
+    ))
+
+    # DFA-9: M2 台肩与 P5C 间距 >= 3.0 mm (实为 4.0 mm) 且 12点钟/9点钟双顶丝孔为真实贯通空孔
+    m2 = build_M2_rotor_yoke_flywheel()
+    m2_p5c_gap = M2_SHOULDER_X[0] - WALL_REAR_3DP_X[1]
+    probe_12 = (
+        cq.Workplane("XY")
+        .workplane(offset=Z_SHAFT + 5.5)
+        .center(M2_SETSCREW_X, Y_OUT)
+        .circle(1.2)
+        .extrude(7.0)
+    )
+    probe_9 = (
+        cq.Workplane("XZ")
+        .workplane(offset=-(Y_OUT - 5.5))
+        .center(M2_SETSCREW_X, Z_SHAFT)
+        .circle(1.2)
+        .extrude(7.0)
+    )
+    vol_p12 = brep_intersect_vol(m2, probe_12)
+    vol_p9 = brep_intersect_vol(m2, probe_9)
+    # 对比无孔 M2 实体体积减少 > 120 mm^3
+    sh_c = cq.Workplane("YZ").workplane(offset=M2_SHOULDER_X[0]).center(Y_OUT, Z_SHAFT).circle(M2_SHOULDER_OD / 2.0).extrude(M2_SHOULDER_X[1] - M2_SHOULDER_X[0])
+    dr_c = cq.Workplane("YZ").workplane(offset=M2_DRUM_X[0]).center(Y_OUT, Z_SHAFT).circle(M2_DRUM_OD / 2.0).extrude(M2_DRUM_X[1] - M2_DRUM_X[0])
+    m2_nodrill = sh_c.union(dr_c).faces("<X or >X").edges().chamfer(0.5).cut(
+        cq.Workplane("YZ").workplane(offset=M2_SHOULDER_X[0] - 1.0).center(Y_OUT, Z_SHAFT).circle(M2_BORE_ID / 2.0).extrude((M2_DRUM_X[1] - M2_SHOULDER_X[0]) + 2.0)
+    )
+    vol_removed = float(m2_nodrill.val().Volume()) - float(m2.val().Volume())
+    dfa9 = (
+        m2_p5c_gap >= 3.0 - 1e-6
+        and vol_p12 <= VOL_TOL
+        and vol_p9 <= VOL_TOL
+        and vol_removed > 120.0
+    )
+    results.append((
+        "DFA-9 (M2台肩净空+双顶丝孔)",
+        dfa9,
+        f"M2_P5C_gap={m2_p5c_gap:.1f}mm, probe12={vol_p12:.4f}, probe9={vol_p9:.4f}, removed_vol={vol_removed:.1f}mm^3",
     ))
 
     all_ok = all(ok for _, ok, _ in results)
@@ -734,7 +783,7 @@ def main() -> int:
         print(ln)
     print(f"  Total B-Rep checks = {len(brep_lines)}")
 
-    print("\n=== [3/4] Checking v1.2.0 DFA Assertions (DFA-1 ~ DFA-8) ===")
+    print("\n=== [3/4] Checking v1.2.2 DFA Assertions (DFA-1 ~ DFA-9) ===")
     dfa_ok, dfa_lines = check_dfa_assertions()
     for ln in dfa_lines:
         print(ln)

@@ -48,20 +48,26 @@ SHAFT_DIA_STD: float = 10.0          # 输入/输出/轴承位标准轴径 Ø10
 S_IN_FRONT_X: float = -38.0          # 前端伸出至 X=-38.0 装手摇曲柄
 S_IN_REAR_X: float = 128.0
 
-# 中间滑移轴 S_mid（金属件 M1 + 后端过渡衬套 M1B）— v1.2.0 零浪费兼容版
-S_MID_FLAT_DIA: float = 12.0         # 中间段外圆 Ø12.0（兼容已打印 v1.0.0 P3）
-S_MID_FLAT_ACROSS: float = 8.0       # 对称双扁方跨距 8.0 mm
-S_MID_FLAT_X: tuple[float, float] = (20.0, 116.0)       # 双扁方区间
-S_MID_REAR_DIA: float = 8.0          # M1 后端 X ∈ [116.0, 128.0] 车削至 Ø8.0 mm (< 8.3，P3 可从后端滑入)
-P3_BORE_DIA: float = 12.3            # 滑移齿轮双扁方外圆孔径 Ø12.3 mm（v1.0.0 原值）
-P3_BORE_ACROSS: float = 8.3          # 滑移齿轮双扁方孔跨距 8.3 mm（> S_MID_REAR_DIA=8.0）
+# 中间滑移轴 S_mid（金属件 M1）— # 2026-12-17 v1.2.2 车间工艺优化（中左纯圆+中右双扁+后端Ø10直进轴承，取消M1B/P18）
+S_MID_FLAT_DIA: float = 16.0         # 中间段外圆 Ø16.0 mm # 2026-12-17 v1.2.2 车间工艺优化
+S_MID_FLAT_ACROSS: float = 12.0      # 对称双扁方跨距 12.0 mm # 2026-12-17 v1.2.2 车间工艺优化
+S_MID_MID_X: tuple[float, float] = (24.0, 114.0)        # 中间 Ø16 总区间（中左 34 + 中右 56 = 90 mm） # 2026-12-17 v1.2.2 车间工艺优化
+S_MID_ROUND_X: tuple[float, float] = (24.0, 58.0)       # 中左 34.0 mm 纯圆段，不铣扁 # 2026-12-17 v1.2.2 车间工艺优化
+S_MID_FLAT_X: tuple[float, float] = (58.0, 114.0)       # 中右 56.0 mm 局部双扁段，右端开口直进刀 # 2026-12-17 v1.2.2 车间工艺优化
+S_MID_REAR_DIA: float = 10.0         # 后端恢复 Ø10 直接进后 6000-2RS 轴承，彻底取消 M1B/P18 # 2026-12-17 v1.2.2 车间工艺优化
+S_MID_GROOVE_X0S: tuple[float, float] = (1.5, 19.5)     # 两道卡簧/退刀槽左端坐标（距左端 -8.0 分别为 9.5 与 27.5 mm） # 2026-12-17 v1.2.2 车间工艺优化
+S_MID_GROOVE_W: float = 3.2          # 槽宽 3.2 mm（适配 3 mm 最小切槽刀） # 2026-12-17 v1.2.2 车间工艺优化
+S_MID_GROOVE_DIA: float = 9.0        # 槽底 Ø9.0 mm # 2026-12-17 v1.2.2 车间工艺优化
+P3_BORE_DIA: float = 16.3            # 滑移齿轮内孔外圆 Ø16.3 mm # 2026-12-17 v1.2.2 车间工艺优化
+P3_BORE_ACROSS: float = 12.3         # 滑移齿轮双扁方孔跨距 12.3 mm（> S_MID_REAR_DIA=10.0，无阻滑入） # 2026-12-17 v1.2.2 车间工艺优化
+P3_FLAT_BORE_LEN: float = 12.0       # 仅 P3 后端 12 mm 为双扁孔，前端 37 mm 为 Ø16.3 纯圆孔 # 2026-12-17 v1.2.2 车间工艺优化
 
-# M1B 后端过渡衬套（金属件）与 P18（3D打印备用衬套）
-M1B_X: tuple[float, float] = (116.0, 128.0)             # 长 12.0 mm，配合后 6000-2RS 轴承 [120, 128]
-M1B_ID: float = 8.05                                    # 金属衬套内孔 Ø8.05 mm
-M1B_OD: float = 10.00                                   # 金属衬套外圆 Ø10.00 mm
-P18_ID: float = 8.15                                    # 3D 打印备用衬套内孔 Ø8.15 mm
-P18_OD: float = 10.05                                   # 3D 打印备用衬套外圆 Ø10.05 mm
+# M1B 后端过渡衬套（金属件）与 P18（3D打印备用衬套） # deprecated in v1.2.2
+M1B_X: tuple[float, float] = (116.0, 128.0)             # deprecated in v1.2.2
+M1B_ID: float = 8.05                                    # deprecated in v1.2.2
+M1B_OD: float = 10.00                                   # deprecated in v1.2.2
+P18_ID: float = 8.15                                    # deprecated in v1.2.2
+P18_OD: float = 10.05                                   # deprecated in v1.2.2
 
 # 输出轴 S_out 及后端自制 12 极 9 槽三相径向磁通发电机
 X_GEN: float = 158.0                 # 发电机磁路轴向中心
@@ -70,9 +76,9 @@ S_OUT_REAR_X: float = 188.0          # 输出轴后端伸出至 X=188.0（总长
 S_OUT_LEN: float = 198.0
 
 # M2_rotor_yoke_flywheel（45 钢车削导磁背铁飞轮）
-M2_SHOULDER_X: tuple[float, float] = (140.0, 146.0)     # 前锁紧台肩（长 6.0 mm）
+M2_SHOULDER_X: tuple[float, float] = (136.0, 146.0)     # 前锁紧台肩加长至 10.0 mm，距 P5C X=132 留 4.0 mm 净空 # 2026-12-17 v1.2.2 车间工艺优化
 M2_SHOULDER_OD: float = 26.0                            # 外径 Ø26.0 mm
-M2_SETSCREW_X: float = 143.0                            # 2 × M4 顶丝孔轴向位置
+M2_SETSCREW_X: float = 141.0                            # 2 × M4 顶丝孔轴向位置（距台肩前端面 5.0 mm 居中） # 2026-12-17 v1.2.2 车间工艺优化
 M2_SETSCREW_COUNT: int = 2
 M2_DRUM_X: tuple[float, float] = (146.0, 170.0)         # 导磁背铁鼓（长 24.0 mm）
 M2_DRUM_OD: float = 56.0                                # 外径 Ø56.0 mm (R = 28.0 mm)

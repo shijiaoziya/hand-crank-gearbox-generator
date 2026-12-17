@@ -71,13 +71,17 @@ def scan_shift_interference(step_mm: float = 0.5) -> tuple[bool, float, list[dic
     violations: list[dict] = []
 
     for s in s_values:
-        # 边界检查：P3 整体不能超出内腔 [0, 120] 及扁方区间 [20, 116]
+        # 边界检查：P3 整体不能超出内腔 [0, 120] 及中间 Ø16 区间 S_MID_MID_X (24.0, 114.0)
+        # 且 P3 后端 12 mm 扁孔必须全程位于中右双扁段 S_MID_FLAT_X (58.0, 114.0)
         p3_start = P.P3_CENTERS_S0[0] + s - P.B2 / 2.0
         p3_end = P.P3_CENTERS_S0[-1] + s + P.B2 / 2.0
+        p3_flat_start = p3_end - P.P3_FLAT_BORE_LEN
         if p3_start < 0.0 or p3_end > P.L_INNER:
             violations.append({"s": float(s), "type": "cavity_bound", "span": (p3_start, p3_end)})
-        if p3_start < P.S_MID_FLAT_X[0] or p3_end > P.S_MID_FLAT_X[1]:
-            violations.append({"s": float(s), "type": "flat_bound", "span": (p3_start, p3_end)})
+        if p3_start < P.S_MID_MID_X[0] or p3_end > P.S_MID_MID_X[1]:
+            violations.append({"s": float(s), "type": "mid_bound", "span": (p3_start, p3_end)})
+        if p3_flat_start < P.S_MID_FLAT_X[0] or p3_end > P.S_MID_FLAT_X[1]:
+            violations.append({"s": float(s), "type": "flat_bound", "span": (p3_flat_start, p3_end)})
 
         for i, (z3, c3_0) in enumerate(zip(P.P3_TEETH, P.P3_CENTERS_S0)):
             c3 = c3_0 + s
@@ -221,13 +225,14 @@ def plot_performance_charts(ratios: dict[str, float], fw_inertia: float, out_pat
     ax3.grid(True, linestyle="--", alpha=0.45)
     ax3.legend(loc="upper left", fontsize=8.5)
 
-    # 子图 4：M2 导磁背铁飞轮 (Ø56×24 + Ø26×6 45钢) 旋转储能曲线
+    # 子图 4：M2 导磁背铁飞轮 (Ø56×24 + Ø26×10 45钢) 旋转储能曲线
     ax4 = axes[1, 1]
     for label, ratio in ratios.items():
         omega = (rpm_in * ratio) * 2.0 * math.pi / 60.0
         ek = 0.5 * fw_inertia * (omega**2)
         ax4.plot(rpm_in, ek, linewidth=2.2, color=colors[label], label=label)
-    ax4.set_title(f"M2 导磁背铁飞轮 (Ø56×24+Ø26×6, $J={fw_inertia*1e4:.3f}\\times 10^{{-4}}$ kg·m²) 储能")
+    sh_w = P.M2_SHOULDER_X[1] - P.M2_SHOULDER_X[0]
+    ax4.set_title(f"M2 导磁背铁飞轮 (Ø56×24+Ø26×{sh_w:.0f}, $J={fw_inertia*1e4:.3f}\\times 10^{{-4}}$ kg·m²) 储能")
     ax4.set_xlabel("手摇输入转速 (RPM)")
     ax4.set_ylabel("飞轮动能 (J)")
     ax4.grid(True, linestyle="--", alpha=0.45)
@@ -302,7 +307,8 @@ def main() -> None:
         "3挡 (11.74x)": i1 * (P.P3_TEETH[2] / P.P4_TEETH[2]),
     }
     fw = calc_flywheel_metrics()
-    print("\n[4] 导磁背铁飞轮 M2 (Ø56×24 + Ø26×6 mm, Ø10孔, 45钢) 与 12极9槽三相发电工况")
+    sh_w = P.M2_SHOULDER_X[1] - P.M2_SHOULDER_X[0]
+    print(f"\n[4] 导磁背铁飞轮 M2 (Ø56×24 + Ø26×{sh_w:.0f} mm, Ø10孔, 45钢) 与 12极9槽三相发电工况")
     print(f"  - 飞轮总质量 = {fw['mass_kg']:.4f} kg (台肩 {fw['mass_shoulder_kg']:.4f} kg + 鼓体 {fw['mass_drum_kg']:.4f} kg)")
     print(f"  - 转动惯量 J = {fw['inertia_kg_m2']:.6e} kg·m^2")
     print(

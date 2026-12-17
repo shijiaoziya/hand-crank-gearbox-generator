@@ -1,13 +1,12 @@
 """
 国标 GB/T 工程图批量导出脚本 (DXF + 矢量 PDF + 200 DPI PNG)
 =================================================================
-输出 6 份完全基于 cad.params 单一真源的制造级工程图：
-  1. M1_shaft          (A4 横向 1:1)   -> output/dxf/M1_shaft.dxf, output/drawings/M1_中间滑移轴.pdf, docs/images/drawings/M1_shaft.png
-  2. M1B_bushing       (A4 横向 5:1)   -> output/dxf/M1B_bushing.dxf, output/drawings/M1B_后端过渡衬套.pdf, docs/images/drawings/M1B_bushing.png
-  3. M2_flywheel       (A4 横向 2:1)   -> output/dxf/M2_flywheel.dxf, output/drawings/M2_导磁背铁飞轮.pdf, docs/images/drawings/M2_flywheel.png
-  4. M3_shift_fork     (A4 横向 2:1)   -> output/dxf/M3_shift_fork.dxf, output/drawings/M3_换挡拨叉.pdf, docs/images/drawings/M3_shift_fork.png
-  5. M4_bearing_plates (A3 横向 1:1)   -> output/dxf/M4_bearing_plates.dxf, output/drawings/M4_轴承定位基准板.pdf, docs/images/drawings/M4_bearing_plates.png
-  6. REF_acrylic_lid   (A4 横向 1:1)   -> output/dxf/REF_acrylic_lid.dxf, output/drawings/REF_透明亚克力顶盖.pdf, docs/images/drawings/REF_acrylic_lid.png
+输出 5 份完全基于 cad.params 单一真源的制造级工程图：
+  1. M1_shaft          (A4 横向 1:1 / 2.5:1) -> output/dxf/M1_shaft.dxf, output/drawings/M1_中间滑移轴.pdf, docs/images/drawings/M1_shaft.png
+  2. M2_flywheel       (A4 横向 2:1)         -> output/dxf/M2_flywheel.dxf, output/drawings/M2_导磁背铁飞轮.pdf, docs/images/drawings/M2_flywheel.png
+  3. M3_shift_fork     (A4 横向 2:1)         -> output/dxf/M3_shift_fork.dxf, output/drawings/M3_换挡拨叉.pdf, docs/images/drawings/M3_shift_fork.png
+  4. M4_bearing_plates (A3 横向 1:1)         -> output/dxf/M4_bearing_plates.dxf, output/drawings/M4_轴承定位基准板.pdf, docs/images/drawings/M4_bearing_plates.png
+  5. REF_acrylic_lid   (A4 横向 1:1)         -> output/dxf/REF_acrylic_lid.dxf, output/drawings/REF_透明亚克力顶盖.pdf, docs/images/drawings/REF_acrylic_lid.png
 """
 
 from __future__ import annotations
@@ -45,9 +44,6 @@ from cad.params import (
     FORK_THICKNESS,
     HOUSING_X,
     HOUSING_Y,
-    M1B_ID,
-    M1B_OD,
-    M1B_X,
     M2_BORE_ID,
     M2_DRUM_OD,
     M2_DRUM_W,
@@ -66,7 +62,12 @@ from cad.params import (
     S_MID_FLAT_ACROSS,
     S_MID_FLAT_DIA,
     S_MID_FLAT_X,
+    S_MID_GROOVE_DIA,
+    S_MID_GROOVE_W,
+    S_MID_GROOVE_X0S,
+    S_MID_MID_X,
     S_MID_REAR_DIA,
+    S_MID_ROUND_X,
     SHAFT_DIA_STD,
     Y_IN,
     Y_MID,
@@ -577,7 +578,13 @@ class DualSheet:
         dxf_path = DXF_DIR / self.meta.dxf_name
         pdf_path = PDF_DIR / self.meta.pdf_name
         png_path = PNG_DIR / self.meta.png_name
-        self.fig.savefig(str(pdf_path), format="pdf", facecolor="#FFFFFF")
+        try:
+            self.fig.savefig(str(pdf_path), format="pdf", facecolor="#FFFFFF")
+        except PermissionError:
+            fallback_pdf = pdf_path.with_suffix(".pending.pdf")
+            self.fig.savefig(str(fallback_pdf), format="pdf", facecolor="#FFFFFF")
+            print(f"[WARN] {pdf_path.name} 被外部程序占用，已写入 {fallback_pdf.name}")
+            pdf_path = fallback_pdf
         self.fig.savefig(str(png_path), format="png", dpi=200, facecolor="#FFFFFF")
         plt.close(self.fig)
         try:
@@ -591,33 +598,35 @@ class DualSheet:
 
 
 # ==============================================================================
-# 2. 六份零件工程图绘制函数 (全部尺寸直接源自 cad.params)
+# 2. 五份零件工程图绘制函数 (全部尺寸直接源自 cad.params)
 # ==============================================================================
 def draw_M1_shaft() -> tuple[Path, Path, Path]:
-    l_front = S_MID_FLAT_X[0] - BEARING_FRONT_X[0]     # 28.0
-    l_mid = S_MID_FLAT_X[1] - S_MID_FLAT_X[0]         # 96.0
-    l_rear = BEARING_REAR_X[1] - S_MID_FLAT_X[1]      # 12.0
-    l_total = l_front + l_mid + l_rear                # 136.0
-    g1_x = 0.3 - BEARING_FRONT_X[0]                   # 8.3
-    g2_x = 16.5 - BEARING_FRONT_X[0]                  # 24.5
-    g_w = 1.2
-    g_dia = SHAFT_DIA_STD - 0.8                       # 9.2
+    l_front = S_MID_ROUND_X[0] - BEARING_FRONT_X[0]   # 32.0
+    l_round = S_MID_ROUND_X[1] - S_MID_ROUND_X[0]     # 34.0
+    l_flat = S_MID_FLAT_X[1] - S_MID_FLAT_X[0]        # 56.0
+    l_rear = BEARING_REAR_X[1] - S_MID_FLAT_X[1]      # 14.0
+    l_total = l_front + l_round + l_flat + l_rear     # 136.0
+    g1_x = S_MID_GROOVE_X0S[0] - BEARING_FRONT_X[0]   # 9.5
+    g2_x = S_MID_GROOVE_X0S[1] - BEARING_FRONT_X[0]   # 27.5
+    g_w = S_MID_GROOVE_W                              # 3.2
+    g_dia = S_MID_GROOVE_DIA                          # 9.0
+    sc_aa = 2.5
 
     meta = SheetMeta(
         code="HCG-M1-01",
         name="M1 中间滑移轴",
         material="45钢 (调质 HRC28~32)",
         qty="1 件",
-        scale_str="1:1 / 3:1",
+        scale_str="1:1 / 2.5:1",
         paper="A4",
         dxf_name="M1_shaft.dxf",
         pdf_name="M1_中间滑移轴.pdf",
         png_name="M1_shaft.png",
         tech_notes=[
-            f"未注倒角 0.5×45°，去毛刺锐边；总长 {l_total:.1f} mm。",
+            f"未注倒角 0.5×45°，去毛刺锐边；总长 {l_total:.1f} mm，后端 Ø{S_MID_REAR_DIA:.0f} 无需衬套。",
             f"前端 Ø{SHAFT_DIA_STD:.2f} g6 与后端 Ø{S_MID_REAR_DIA:.2f} g6 磨削同轴度 ≤0.02 mm。",
-            f"双扁方 {S_MID_FLAT_ACROSS:.2f} (0/-0.05) 对称中心平面度 ≤0.02 mm。",
-            f"卡簧槽宽 {g_w:.1f} (+0.10/0) mm，槽底 Ø{g_dia:.2f} (0/-0.09) mm。",
+            f"仅中右 {l_flat:.1f} mm 铣双扁 {S_MID_FLAT_ACROSS:.2f} (0/-0.05)，中左 {l_round:.1f} mm 保持纯圆。",
+            f"两槽适配 3 mm 切槽刀，槽宽 {g_w:.1f} (+0.10/0) mm，槽底 Ø{g_dia:.1f} (0/-0.09) mm。",
         ],
     )
     sh = DualSheet(meta)
@@ -625,18 +634,19 @@ def draw_M1_shaft() -> tuple[Path, Path, Path]:
     # 主视图 (X ∈ [42.0, 178.0], 中心线 Y = 135.0)
     x0, yc = 42.0, 135.0
     x1 = x0 + l_front
-    x2 = x1 + l_mid
-    x3 = x2 + l_rear
+    x2 = x1 + l_round
+    x3 = x2 + l_flat
+    x4 = x3 + l_rear
     r10 = SHAFT_DIA_STD / 2.0
-    r12 = S_MID_FLAT_DIA / 2.0
-    r8 = S_MID_REAR_DIA / 2.0
+    r16 = S_MID_FLAT_DIA / 2.0
+    r_rear = S_MID_REAR_DIA / 2.0
     rg = g_dia / 2.0
     hf = S_MID_FLAT_ACROSS / 2.0
 
-    # 前端 Ø10 (含两道卡簧槽凹口)
+    # 1. 前端 Ø10 (含两道 3.2 mm 宽槽)
     gx1a, gx1b = x0 + g1_x, x0 + g1_x + g_w
     gx2a, gx2b = x0 + g2_x, x0 + g2_x + g_w
-    top_pts = [
+    front_pts = [
         (x0, yc - r10), (x0, yc + r10),
         (gx1a, yc + r10), (gx1a, yc + rg), (gx1b, yc + rg), (gx1b, yc + r10),
         (gx2a, yc + r10), (gx2a, yc + rg), (gx2b, yc + rg), (gx2b, yc + r10),
@@ -645,51 +655,54 @@ def draw_M1_shaft() -> tuple[Path, Path, Path]:
         (gx2b, yc - r10), (gx2b, yc - rg), (gx2a, yc - rg), (gx2a, yc - r10),
         (gx1b, yc - r10), (gx1b, yc - rg), (gx1a, yc - rg), (gx1a, yc - r10),
     ]
-    sh.polyline(top_pts, closed=True)
-    # 槽底竖线
+    sh.polyline(front_pts, closed=True)
     for gx in (gx1a, gx1b, gx2a, gx2b):
         sh.line((gx, yc - rg), (gx, yc + rg))
 
-    # 中间 Ø12 双扁方段 + 扁方棱线
-    sh.rect(x1, yc - r12, l_mid, S_MID_FLAT_DIA)
-    sh.line((x1, yc + hf), (x2, yc + hf))
-    sh.line((x1, yc - hf), (x2, yc - hf))
+    # 2. 中左纯圆 Ø16 段 (不画扁方棱线)
+    sh.rect(x1, yc - r16, l_round, S_MID_FLAT_DIA)
 
-    # 后端 Ø8 段
-    sh.rect(x2, yc - r8, l_rear, S_MID_REAR_DIA)
+    # 3. 中右局部双扁 Ø16/12 段 (画 ±6.00 扁方棱线)
+    sh.rect(x2, yc - r16, l_flat, S_MID_FLAT_DIA)
+    sh.line((x2, yc + hf), (x3, yc + hf))
+    sh.line((x2, yc - hf), (x3, yc - hf))
+
+    # 4. 后端 Ø10 段
+    sh.rect(x3, yc - r_rear, l_rear, S_MID_REAR_DIA)
 
     # 中心线
-    sh.line((x0 - 5.0, yc), (x3 + 5.0, yc), layer="03_CENTER")
-    sh.text("主视图 (1:1)", (0.5 * (x0 + x3), yc + 44.0), height=3.2, ha="center", va="bottom", weight="bold")
+    sh.line((x0 - 5.0, yc), (x4 + 5.0, yc), layer="03_CENTER")
+    sh.text("主视图 (1:1)", (0.5 * (x0 + x4), yc + 44.0), height=3.2, ha="center", va="bottom", weight="bold")
 
-    # A-A 剖切符号 (位于中间段 x = 112)
-    xa = x1 + 42.0
+    # A-A 剖切符号 (位于中右双扁段中心)
+    xa = x2 + 0.5 * l_flat
     sh.line((xa, yc + 11.0), (xa, yc + 15.0), layer="01_OUTLINE")
     sh.line((xa, yc - 11.0), (xa, yc - 15.0), layer="01_OUTLINE")
-    sh.text("A", (xa - 3.5, yc + 13.0), height=3.0, ha="right", va="center")
-    sh.text("A", (xa - 3.5, yc - 13.0), height=3.0, ha="right", va="center")
+    sh.text("A", (xa - 3.0, yc + 13.0), height=3.0, ha="right", va="center")
+    sh.text("A", (xa - 3.0, yc - 13.0), height=3.0, ha="right", va="center")
 
-    # 尺寸标注 (上侧线性分段与总长)
+    # 尺寸标注 (上侧 4 段长度与总长)
     sh.dim_linear((x0, yc + r10), (x1, yc + r10), (x0, yc + 20.0), text=f"{l_front:.2f}")
-    sh.dim_linear((x1, yc + r12), (x2, yc + r12), (x1, yc + 20.0), text=f"{l_mid:.2f}")
-    sh.dim_linear((x2, yc + r8), (x3, yc + r8), (x2, yc + 20.0), text=f"{l_rear:.2f}")
-    sh.dim_linear((x0, yc + r10), (x3, yc + r8), (x0, yc + 31.0), text=f"{l_total:.2f}")
+    sh.dim_linear((x1, yc + r16), (x2, yc + r16), (x1, yc + 20.0), text=f"{l_round:.2f}")
+    sh.dim_linear((x2, yc + r16), (x3, yc + r16), (x2, yc + 20.0), text=f"{l_flat:.2f}")
+    sh.dim_linear((x3, yc + r_rear), (x4, yc + r_rear), (x3, yc + 20.0), text=f"{l_rear:.2f}")
+    sh.dim_linear((x0, yc + r10), (x4, yc + r_rear), (x0, yc + 31.0), text=f"{l_total:.2f}")
 
-    # 下侧卡簧槽位置与各段直径
-    sh.dim_linear((x0, yc - r10), (gx1a, yc - r10), (x0, yc - 18.0), text=f"{g1_x:.1f}")
-    sh.dim_linear((x0, yc - r10), (gx2a, yc - r10), (x0, yc - 28.0), text=f"{g2_x:.1f}")
+    # 下侧槽位与各段直径
+    sh.dim_linear((x0, yc - r10), (gx1a, yc - r10), (x0, yc - 17.0), text=f"{g1_x:.1f}")
+    sh.dim_linear((x0, yc - r10), (gx2a, yc - r10), (x0, yc - 27.0), text=f"{g2_x:.1f}")
 
-    sh.callout((gx1a + 0.6, yc + rg), (x0 + 18.0, yc + 13.0), f"2×槽宽 {g_w:.1f} / 槽底 Ø{g_dia:.1f}", ha="left")
-    sh.callout((x0 + 20.0, yc - r10), (x0 + 30.0, yc - 38.0), f"Ø{SHAFT_DIA_STD:.2f} g6", ha="left")
-    sh.callout((x1 + 52.0, yc - r12), (x1 + 48.0, yc - 24.0), f"Ø{S_MID_FLAT_DIA:.2f} h8", ha="left")
-    sh.callout((x2 + 6.0, yc - r8), (x2 + 12.0, yc - 18.0), f"Ø{S_MID_REAR_DIA:.2f} g6", ha="left")
+    sh.callout((gx1a + 0.5 * g_w, yc + rg), (x0 + 16.0, yc + 12.5), f"2×槽宽 {g_w:.1f} / 槽底 Ø{g_dia:.1f}", ha="left")
+    sh.callout((x0 + 18.0, yc - r10), (x0 + 28.0, yc - 37.0), f"Ø{SHAFT_DIA_STD:.2f} g6", ha="left")
+    sh.callout((x1 + 0.5 * l_round, yc - r16), (x1 + 4.0, yc - 25.0), f"Ø{S_MID_FLAT_DIA:.2f} h8 (纯圆)", ha="left")
+    sh.callout((x2 + 0.5 * l_flat, yc - r16), (x2 + 12.0, yc - 25.0), f"Ø{S_MID_FLAT_DIA:.2f} h8 (双扁)", ha="left")
+    sh.callout((x3 + 0.5 * l_rear, yc - r_rear), (x3 + 10.0, yc - 16.0), f"Ø{S_MID_REAR_DIA:.2f} g6", ha="left")
 
-    # A-A 移出断面图 (比例 3:1, 中心在 (236.0, 135.0))
-    sc_aa = 3.0
-    cx_aa, cy_aa = 236.0, 135.0
-    r_aa = r12 * sc_aa
+    # A-A 移出断面图 (比例 2.5:1, 中心在 (240.0, 135.0))
+    cx_aa, cy_aa = 240.0, 135.0
+    r_aa = r16 * sc_aa
     hf_aa = hf * sc_aa
-    ang = math.degrees(math.asin(hf / r12))
+    ang = math.degrees(math.asin(hf / r16))
     dx_aa = math.sqrt(r_aa**2 - hf_aa**2)
 
     sh.arc((cx_aa, cy_aa), r_aa, ang, 180.0 - ang)
@@ -698,7 +711,7 @@ def draw_M1_shaft() -> tuple[Path, Path, Path]:
     sh.line((cx_aa - dx_aa, cy_aa - hf_aa), (cx_aa + dx_aa, cy_aa - hf_aa))
     sh.center_cross(cx_aa, cy_aa, r_aa)
 
-    # 断面图 45° 剖面线 (采样圆弧+扁方成封闭多边形)
+    # 断面图 45° 剖面线
     pts_aa: list[tuple[float, float]] = []
     for a in np.linspace(ang, 180.0 - ang, 24):
         pts_aa.append((cx_aa + r_aa * math.cos(math.radians(a)), cy_aa + r_aa * math.sin(math.radians(a))))
@@ -706,84 +719,16 @@ def draw_M1_shaft() -> tuple[Path, Path, Path]:
         pts_aa.append((cx_aa + r_aa * math.cos(math.radians(a)), cy_aa + r_aa * math.sin(math.radians(a))))
     sh.hatch_polygon(pts_aa, spacing=2.4)
 
-    sh.text("A-A 移出断面 (3:1)", (cx_aa, cy_aa + r_aa + 22.0), height=3.2, ha="center", va="bottom", weight="bold")
-    sh.dim_diameter((cx_aa, cy_aa), r_aa, angle=45.0, text=f"Ø{S_MID_FLAT_DIA:.2f} h8", scale=sc_aa, ext_len=9.0)
+    sh.text(f"A-A 移出断面 ({sc_aa:.1f}:1)", (cx_aa, cy_aa + r_aa + 22.0), height=3.2, ha="center", va="bottom", weight="bold")
+    sh.dim_diameter((cx_aa, cy_aa), r_aa, angle=45.0, text=f"Ø{S_MID_FLAT_DIA:.2f} h8", scale=sc_aa, ext_len=8.0)
     sh.dim_linear(
         (cx_aa - dx_aa, cy_aa - hf_aa),
         (cx_aa - dx_aa, cy_aa + hf_aa),
-        (cx_aa - r_aa - 12.0, cy_aa),
+        (cx_aa - r_aa - 10.0, cy_aa),
         angle=90.0,
         text=f"{S_MID_FLAT_ACROSS:.2f} (0/-0.05)",
         scale=sc_aa,
     )
-    return sh.save()
-
-
-def draw_M1B_bushing() -> tuple[Path, Path, Path]:
-    sc = 5.0
-    l_bush = M1B_X[1] - M1B_X[0]   # 12.0
-    ch = 0.5
-
-    meta = SheetMeta(
-        code="HCG-M1B-02",
-        name="M1B 后端过渡衬套",
-        material="45钢 / 黄铜 H62",
-        qty="1 件",
-        scale_str="5:1",
-        paper="A4",
-        dxf_name="M1B_bushing.dxf",
-        pdf_name="M1B_后端过渡衬套.pdf",
-        png_name="M1B_bushing.png",
-        tech_notes=[
-            f"内外孔同轴度 ≤0.015 mm；表面粗糙度 Ra1.6。",
-            f"外径 Ø{M1B_OD:.2f} (0/-0.015) 滑配 6000-2RS 轴承内圈。",
-            f"内孔 Ø{M1B_ID:.2f} (+0.03/0) 滑配 M1 后端 Ø{S_MID_REAR_DIA:.1f} 轴颈。",
-            f"两端内外缘均倒角 {ch:.1f}×45°，去毛刺。",
-        ],
-    )
-    sh = DualSheet(meta)
-
-    r_out = (M1B_OD / 2.0) * sc
-    r_in = (M1B_ID / 2.0) * sc
-    r_ch = ch * sc
-    len_s = l_bush * sc
-
-    # 左视图 (中心 (82.0, 128.0))
-    cx_l, cy_l = 82.0, 128.0
-    sh.circle((cx_l, cy_l), r_out)
-    sh.circle((cx_l, cy_l), r_in)
-    sh.circle((cx_l, cy_l), r_out - r_ch, layer="04_HATCH")
-    sh.center_cross(cx_l, cy_l, r_out, ext=5.0)
-    sh.text("左视图 (5:1)", (cx_l, cy_l + r_out + 18.0), height=3.2, ha="center", va="bottom", weight="bold")
-    sh.dim_diameter((cx_l, cy_l), r_out, angle=135.0, text=f"Ø{M1B_OD:.2f} (0/-0.015)", scale=sc, ext_len=10.0)
-    sh.dim_diameter((cx_l, cy_l), r_in, angle=-45.0, text=f"Ø{M1B_ID:.2f} (+0.03/0)", scale=sc, ext_len=14.0)
-
-    # 全剖主视图 (X ∈ [162.0, 222.0], 中心线 Y = 128.0)
-    x0, yc = 162.0, 128.0
-    x1 = x0 + len_s
-    # 上壁剖面多边形 (含 0.5×45° 倒角)
-    upper_pts = [
-        (x0 + r_ch, yc + r_out), (x1 - r_ch, yc + r_out),
-        (x1, yc + r_out - r_ch), (x1, yc + r_in + r_ch),
-        (x1 - r_ch, yc + r_in), (x0 + r_ch, yc + r_in),
-        (x0, yc + r_in + r_ch), (x0, yc + r_out - r_ch),
-    ]
-    lower_pts = [(px, 2.0 * yc - py) for (px, py) in upper_pts]
-    sh.polyline(upper_pts, closed=True)
-    sh.polyline(lower_pts, closed=True)
-    sh.hatch_polygon(upper_pts, spacing=2.0)
-    sh.hatch_polygon(lower_pts, spacing=2.0)
-
-    # 孔/外圆端面可见线
-    sh.line((x0, yc + r_in + r_ch), (x0, yc - r_in - r_ch))
-    sh.line((x1, yc + r_in + r_ch), (x1, yc - r_in - r_ch))
-    sh.line((x0 + r_ch, yc + r_in), (x1 - r_ch, yc + r_in))
-    sh.line((x0 + r_ch, yc - r_in), (x1 - r_ch, yc - r_in))
-    sh.line((x0 - 6.0, yc), (x1 + 6.0, yc), layer="03_CENTER")
-
-    sh.text("全剖主视图 (5:1)", (0.5 * (x0 + x1), yc + r_out + 18.0), height=3.2, ha="center", va="bottom", weight="bold")
-    sh.dim_linear((x0, yc + r_out - r_ch), (x1, yc + r_out - r_ch), (x0, yc + r_out + 10.0), text=f"{l_bush:.2f} ±0.10", scale=sc)
-    sh.callout((x1 - 0.5 * r_ch, yc + r_out - 0.5 * r_ch), (x1 + 8.0, yc + r_out + 3.0), f"4×{ch:.1f}×45°", ha="left")
     return sh.save()
 
 
@@ -819,8 +764,8 @@ def draw_M2_flywheel() -> tuple[Path, Path, Path]:
     r_bore = (M2_BORE_ID / 2.0) * sc
     r_ch = ch * sc
 
-    # 左视图 (中心 (94.0, 126.0))
-    cx_l, cy_l = 94.0, 126.0
+    # 左视图 (中心 (88.0, 126.0))
+    cx_l, cy_l = 88.0, 126.0
     sh.circle((cx_l, cy_l), r_dr)
     sh.circle((cx_l, cy_l), r_sh)
     sh.circle((cx_l, cy_l), r_bore)
@@ -837,10 +782,10 @@ def draw_M2_flywheel() -> tuple[Path, Path, Path]:
     sh.dim_diameter((cx_l, cy_l), r_dr, angle=45.0, text=f"Ø{M2_DRUM_OD:.2f}", scale=sc, ext_len=9.0)
     sh.dim_diameter((cx_l, cy_l), r_sh, angle=-135.0, text=f"Ø{M2_SHOULDER_OD:.2f}", scale=sc, ext_len=38.0)
     sh.dim_diameter((cx_l, cy_l), r_bore, angle=-45.0, text=f"Ø{M2_BORE_ID:.2f} H7", scale=sc, ext_len=36.0)
-    sh.callout((cx_l, cy_l + 0.5 * (r_bore + r_sh)), (cx_l - 38.0, cy_l + r_dr + 2.0), "2×M4 顶丝孔 (互成90°)", ha="right")
+    sh.callout((cx_l, cy_l + 0.5 * (r_bore + r_sh)), (cx_l - 42.0, cy_l + r_dr + 4.0), "2×M4 顶丝孔 (互成90°)", ha="left")
 
-    # 全剖主视图 (X ∈ [192.0, 252.0], 中心线 Y = 126.0)
-    x0, yc = 192.0, 126.0
+    # 全剖主视图 (X ∈ [184.0, 252.0], 中心线 Y = 126.0)
+    x0, yc = 184.0, 126.0
     x1 = x0 + sh_len * sc
     x2 = x1 + dr_len * sc
     xs = x0 + set_x_off * sc
@@ -1171,10 +1116,9 @@ def draw_REF_acrylic_lid() -> tuple[Path, Path, Path]:
 
 
 def export_all_drawings() -> list[tuple[Path, Path, Path]]:
-    """导出全部 6 份国标工程图 (DXF + PDF + 200 DPI PNG)。"""
+    """导出全部 5 份国标工程图 (DXF + PDF + 200 DPI PNG)。"""
     builders = [
         draw_M1_shaft,
-        draw_M1B_bushing,
         draw_M2_flywheel,
         draw_M3_shift_fork,
         draw_M4_bearing_plates,

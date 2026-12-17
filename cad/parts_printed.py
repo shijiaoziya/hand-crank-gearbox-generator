@@ -47,6 +47,7 @@ from cad.params import (
     P3_BORE_ACROSS,
     P3_BORE_DIA,
     P3_CENTERS_S0,
+    P3_FLAT_BORE_LEN,
     P3_GROOVE_CENTER_S0,
     P3_GROOVE_DIA,
     P3_GROOVE_X_S0,
@@ -192,22 +193,27 @@ def build_P2_gear_Z17_stage1() -> cq.Workplane:
 
 
 def build_P3_triple_sliding_cluster(shift_s: float = 0.0) -> cq.Workplane:
-    """P3: 35T/46T/53T 一体三联滑移齿轮（Ø12.3 / 8.3 mm 双扁方孔 + Ø36×16 mm 拨叉腰槽，兼容 v1.0.0 已打印件）。"""
+    """P3: 35T/46T/53T 一体三联滑移齿轮（前端37mm为Ø16.3纯圆孔，后端12mm为Ø16.3/12.3双扁孔，含Ø36×16mm拨叉腰槽）。"""
     x_min = P3_CENTERS_S0[0] - B2 / 2.0 + shift_s   # 25.0 + s
     x_max = P3_CENTERS_S0[-1] + B2 / 2.0 + shift_s  # 74.0 + s
+    flat_x0 = x_max - P3_FLAT_BORE_LEN              # 62.0 + s
 
     # 主连接套筒（外径 Ø36 mm，贯穿整个三联包络，形成 35T-46T 隔套与 46T-53T 拨叉腰槽）
     sleeve = _extrude_x_cyl(x_min, x_max, Y_MID, Z_SHAFT, P3_GROOVE_DIA)
 
-    # 切出贯穿双扁方孔 (Ø12.3, 跨距 8.3 mm，可从 M1 后端 Ø8.0 无阻滑上轴)
+    # 内孔分两段：前端 [x_min - 1.0, x_max - P3_FLAT_BORE_LEN] 切 Ø16.3 纯圆孔；
+    # 后端 [x_max - P3_FLAT_BORE_LEN - 0.1, x_max + 1.0] 切 Ø16.3 / 12.3 双扁孔
     from cad.gears import make_double_flat_wire
 
-    bore_local = make_double_flat_wire(
+    bore_round = _extrude_x_cyl(x_min - 1.0, flat_x0, Y_MID, Z_SHAFT, P3_BORE_DIA)
+    flat_len = P3_FLAT_BORE_LEN + 1.0
+    bore_flat_local = make_double_flat_wire(
         cq.Workplane("XY"), P3_BORE_DIA, P3_BORE_ACROSS
-    ).extrude((x_max - x_min) + 2.0)
-    bore_global = bore_local.rotate((0, 0, 0), (0, 1, 0), 90.0).translate(
-        (x_min - 1.0, Y_MID, Z_SHAFT)
+    ).extrude(flat_len)
+    bore_flat = bore_flat_local.rotate((0, 0, 0), (0, 1, 0), 90.0).translate(
+        (flat_x0, Y_MID, Z_SHAFT)
     )
+    bore_combined = bore_round.union(bore_flat)
 
     cluster = sleeve
     for z_teeth, x_c0 in zip(P3_TEETH, P3_CENTERS_S0):
@@ -220,7 +226,7 @@ def build_P3_triple_sliding_cluster(shift_s: float = 0.0) -> cq.Workplane:
         g_global = orient_gear_to_global_x(g_local, x_c0 + shift_s, Y_MID, Z_SHAFT, B2)
         cluster = cluster.union(g_global)
 
-    return cluster.cut(bore_global)
+    return cluster.cut(bore_combined)
 
 
 def build_P4_output_gear_cluster() -> cq.Workplane:
@@ -1191,7 +1197,6 @@ def orient_for_print(name: str, shape: cq.Workplane) -> cq.Workplane:
         "P4_output_gear_cluster",
         "P14_rotor_magnet_cage",
         "P14B_magnet_retainer_cap",
-        "P18_M1_rear_bushing",
     ):
         # 齿轮类与转子保持架/压盖：轴线从全局 +X 转为竖直 +Z（平放打印，精度最高、免支撑）
         s = s.rotate((0, 0, 0), (0, 1, 0), -90.0)
@@ -1248,7 +1253,6 @@ if __name__ == "__main__":
         "P15_coil_bobbin": build_P15_coil_bobbin(),
         "P16_winding_jig": build_P16_winding_jig(),
         "P17_detent_bar": build_P17_detent_bar(),
-        "P18_M1_rear_bushing": build_P18_M1_rear_bushing(),
     }
     for k, v in all_p.items():
         bb = orient_for_print(k, v).val().BoundingBox()

@@ -28,7 +28,6 @@ if str(ROOT_DIR) not in sys.path:
 
 from cad.parts_metal import (  # noqa: E402
     build_M1_intermediate_sliding_shaft,
-    build_M1B_rear_bushing,
     build_M2_rotor_yoke_flywheel,
     build_M3_shift_fork,
     build_M4_bearing_plate_front,
@@ -75,7 +74,6 @@ PRINTED_PARTS: list[tuple[str, str, int, np.ndarray]] = [
     ("P15_coil_bobbin", "工字绕线骨架 (9槽专用)", 9, C_GEN),
     ("P16_winding_jig", "手电钻快速绕线工装", 1, C_MECH),
     ("P17_detent_bar", "4挡钢珠定位条 (1/2/3/N)", 1, C_MECH),
-    ("P18_M1_rear_bushing", "M1 后端打印备用衬套 (Ø8.15/Ø10.05)", 1, C_MECH),
 ]
 
 # 5 个金属加工件元数据：(名称, 中文名, 需求说明, 构建函数, 金属色RGB)
@@ -91,15 +89,8 @@ METAL_PARTS: list[tuple[str, str, str, object, np.ndarray]] = [
         C_STEEL,
     ),
     (
-        "M1B_rear_bushing",
-        "M1 后端过渡衬套 (Ø8.05/Ø10×12)",
-        "必做核心件 (×1) · 45钢/黄铜车削",
-        build_M1B_rear_bushing,
-        C_STEEL,
-    ),
-    (
         "M2_rotor_yoke_flywheel",
-        "导磁背铁飞轮 (0.47 kg)",
+        "导磁背铁飞轮 (0.48 kg · 导磁背铁+10mm台肩)",
         "必做核心件 (×1) · 45钢车削+钻攻",
         build_M2_rotor_yoke_flywheel,
         C_STEEL,
@@ -217,6 +208,8 @@ def render_part_image(
     base_rgb: np.ndarray,
     metallic: bool = False,
     azim: float = -46.0,
+    elev: float = 26.0,
+    decimate: bool = True,
 ) -> tuple[float, float, float, int]:
     """渲染单件等轴测高清 PNG，返回 (dx, dy, dz, orig_faces)。"""
     bounds = mesh.bounds
@@ -226,7 +219,10 @@ def render_part_image(
 
     verts_raw = np.asarray(mesh.vertices, dtype=np.float64)
     faces_raw = np.asarray(mesh.faces, dtype=np.int64)
-    verts, faces = _decimate_mesh(verts_raw, faces_raw)
+    if decimate:
+        verts, faces = _decimate_mesh(verts_raw, faces_raw)
+    else:
+        verts, faces = verts_raw, faces_raw
     tri_verts = verts[faces]
     face_colors = _compute_face_colors(verts, faces, base_rgb, metallic=metallic)
 
@@ -251,7 +247,7 @@ def render_part_image(
     ax.set_ylim(center[1] - half_span, center[1] + half_span)
     ax.set_zlim(center[2] - half_span, center[2] + half_span)
     ax.set_box_aspect([1.0, 1.0, 1.0])
-    ax.view_init(elev=26, azim=azim)
+    ax.view_init(elev=elev, azim=azim)
     ax.set_axis_off()
 
     fig.text(
@@ -390,19 +386,28 @@ def main() -> int:
         out_png = OUT_PARTS_DIR / f"{name}.png"
         title1 = f"{name} (×{qty})"
         title2 = cn_name
+        is_p3 = name == "P3_triple_sliding_cluster"
         dx, dy, dz, n_faces = render_part_image(
-            mesh, out_png, title1, title2, color, metallic=False
+            mesh,
+            out_png,
+            title1,
+            title2,
+            color,
+            metallic=False,
+            elev=19.0 if is_p3 else 26.0,
+            decimate=not is_p3,
         )
         printed_paths.append(out_png)
         print(f"  [OK] {name} (×{qty}) | {dx:.1f}×{dy:.1f}×{dz:.1f} mm | faces={n_faces} -> {out_png.name}")
 
+    total_printed_qty = sum(q for _, _, q, _ in PRINTED_PARTS)
     build_catalog_grid(
         image_paths=printed_paths,
         out_path=CATALOG_PRINTED_PATH,
         cols=6,
         rows=4,
-        header_title="拓竹 H2D Pro 全套 3D 打印件图鉴 (23 种 STL / 共 31 个实体件)",
-        header_subtitle="三挡+空挡手摇发电变速箱 · P1–P18 全部打印件 · 橙=齿轮  蓝=箱体/基准板  青=换挡/曲柄/工装  靛=发电机骨架",
+        header_title=f"拓竹 H2D Pro 全套 3D 打印件图鉴 ({len(PRINTED_PARTS)} 种 STL / 共 {total_printed_qty} 个实体件)",
+        header_subtitle="三挡+空挡手摇发电变速箱 · P1–P17 全部打印件 · 橙=齿轮  蓝=箱体/基准板  青=换挡/曲柄/工装  靛=发电机骨架",
         summary_lines=[
             "• 平台要求：Bambu Lab H2D Pro (300×320×325 mm)",
             "• 关键必打数量：P15_coil_bobbin 需打印 9 个，其余各 1 个",
@@ -422,9 +427,11 @@ def main() -> int:
         out_png = OUT_PARTS_DIR / f"{name}.png"
         title1 = name
         title2 = f"{cn_name}  |  {note}"
-        azim = -135.0 if name == "M2_rotor_yoke_flywheel" else -46.0
+        is_m2 = name == "M2_rotor_yoke_flywheel"
+        azim = -135.0 if is_m2 else -46.0
+        elev = 30.0 if is_m2 else 26.0
         dx, dy, dz, n_faces = render_part_image(
-            mesh, out_png, title1, title2, color, metallic=True, azim=azim
+            mesh, out_png, title1, title2, color, metallic=True, azim=azim, elev=elev
         )
         metal_paths.append(out_png)
         print(f"  [OK] {name} | {dx:.1f}×{dy:.1f}×{dz:.1f} mm | faces={n_faces} -> {out_png.name}")
@@ -434,12 +441,12 @@ def main() -> int:
         out_path=CATALOG_METAL_PATH,
         cols=3,
         rows=2,
-        header_title="金工车间金属加工件图鉴 (M1–M4 共 6 件)",
-        header_subtitle="黄金懒人高分组合：必做 M1 + M1B + M2 核心 3 件；M3/M4 为可选金属升级件（默认可由 3D 打印 P11/P12/P13 替代）",
+        header_title=f"金工车间金属加工件图鉴 (M1–M4 共 {len(METAL_PARTS)} 件)",
+        header_subtitle="黄金懒人高分组合：必做 M1 + M2 核心 2 件；M3/M4 为可选金属升级件（默认可由 3D 打印 P11/P12/P13 替代）",
         summary_lines=[
-            "• 必做核心 3 件：",
-            "  1) M1 中间滑移双扁方轴 (45钢车+铣, Ø12.0/8.0mm扁方+后端Ø8)",
-            "  2) M1B 后端过渡衬套 (Ø8.05/Ø10×12) + M2 导磁背铁飞轮 (Ø56×24)",
+            "• 必做核心 2 件：",
+            "  1) M1 中间滑移双扁方轴 (45钢车+铣, Ø12.0/8.0mm扁方+后端Ø10)",
+            "  2) M2 导磁背铁飞轮 (45钢, Ø56×24+Ø26×10台肩, 0.48 kg)",
             "• 可选升级件 (若机床空余可加工)：",
             "  3) M3 线切割拨叉 / M4A·M4B 6061铝基准板",
             "• 工艺卡与 DXF：docs/03_金工车间加工工艺卡.md",
@@ -448,7 +455,8 @@ def main() -> int:
     print(f"  [OK] 金属件总览图鉴 -> {CATALOG_METAL_PATH}")
 
     elapsed = time.perf_counter() - t0
-    print(f"\n全部 29 张单件图 + 2 张总览图鉴生成完成，总耗时: {elapsed:.2f} s")
+    total_imgs = len(printed_paths) + len(metal_paths)
+    print(f"\n全部 {total_imgs} 张单件图 + 2 张总览图鉴生成完成，总耗时: {elapsed:.2f} s")
     return 0
 
 
