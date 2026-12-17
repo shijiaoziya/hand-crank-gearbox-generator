@@ -4,6 +4,16 @@
 
 ---
 
+## [v1.2.1] - 2026-12-17（国标工程图专项升级）
+
+### 工程图规范化与多格式交付
+- **修复 DXF 中文乱码**：替换原 `txt.shx` 字体导致 AutoCAD/CAD 查看器显示 `?????` 乱码的问题，全面改用 **`simhei.ttf`（TrueType 黑体）**，并统一配置 **`GB_DIM`** 国标尺寸标注样式及 **GB/T A4/A3 标准图框与标题栏**。
+- **全套 6 份规范 DXF（`output/dxf/`）**：覆盖 `M1_shaft.dxf`、`M1B_bushing.dxf`、`M2_flywheel.dxf`、`M3_shift_fork.dxf`、`M4_bearing_plates.dxf`、`REF_acrylic_lid.dxf`，可直接在 AutoCAD 中打开编辑与标注查验。
+- **新增 6 份高清 A4/A3 矢量 PDF（`output/drawings/`）**：`M1_中间滑移轴.pdf`、`M1B_后端过渡衬套.pdf`、`M2_导磁背铁飞轮.pdf`、`M3_换挡拨叉.pdf`、`M4_轴承定位基准板.pdf`、`REF_透明亚克力顶盖.pdf`，可直接打印带进金工车间或发给淘宝亚克力激光切割商家定制。
+- **新增 6 张工程图高清预览 PNG（`docs/images/drawings/`）**：`M1_shaft.png`、`M1B_bushing.png`、`M2_flywheel.png`、`M3_shift_fork.png`、`M4_bearing_plates.png`、`REF_acrylic_lid.png`，同步更新 [`docs/03_金工车间加工工艺卡.md`](docs/03_金工车间加工工艺卡.md) 与 [`README.md`](README.md) 导航索引。
+
+---
+
 ## [v1.2.0] - 2026-12-16（零浪费兼容修正版 — 保住已打印 `v1.0.0` 全部大件）
 
 > **核心策略（「零浪费兼容修正版」）**：针对团队已提前按 `v1.0.0` 打印好 `P1–P4 / P7 / P9 / P11–P16` 的实际情况，**不再要求重打已出件**！通过**反向修改尚未加工的 `M1`（后端车至 `Ø8.00 mm` + 配 `M1B/P18` 过渡衬套）与尚未打印的 `P5A`（顶部四角独立支撑耳）+ 缩窄 `P8` 右端至 `xc+7.5`**，**保住已打印的 `v1.0.0` 全部大件无需重打**！

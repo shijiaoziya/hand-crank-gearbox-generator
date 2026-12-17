@@ -471,8 +471,9 @@ def main() -> None:
     all_parts = export_all_step_and_stl()
     print(f"[assembly] Exported {len(all_parts)} parts + FULL_ASSEMBLY.step in {time.perf_counter() - t0:.1f}s")
 
-    print("[assembly] 2/3 Generating 2D metal DXF drawings...")
-    export_metal_dxf_drawings()
+    print("[assembly] 2/3 Generating 2D GB/T engineering drawings (DXF + PDF + PNG)...")
+    from scripts.export_engineering_drawings import export_all_drawings
+    export_all_drawings()
 
     print("[assembly] 3/3 Rendering metal blueprint PNG...")
     render_metal_blueprint_png()

@@ -53,6 +53,7 @@
 | **全部零件图鉴（置顶）** | **[05_全部零件图鉴.md](docs/05_全部零件图鉴.md)**（含全部 29 张单件图与 23 STL / 36 独立 STEP / DXF 下载） | 一站式查阅每个零件的尺寸、材料、数量与模型下载 |
 | **3D 打印组** | [`output/3mf/bambu_h2d_pro_all_printed.3mf`](output/3mf/bambu_h2d_pro_all_printed.3mf)（23 个打印 STL / 31 个实体整盘工程） | [`docs/02_拓竹H2D_Pro打印与切片指南.md`](docs/02_拓竹H2D_Pro打印与切片指南.md) |
 | **金工车间组** | [`output/dxf/`](output/dxf/)（`M1`、`M2` 及可选 `M3/M4` 工程图纸） | [`docs/03_金工车间加工工艺卡.md`](docs/03_金工车间加工工艺卡.md) |
+| **正式国标工程图（A4/A3 矢量 PDF + 规范 DXF）** | [`output/drawings/`](output/drawings/)（6 份 A4/A3 矢量 PDF：[`M1`](output/drawings/M1_中间滑移轴.pdf) / [`M1B`](output/drawings/M1B_后端过渡衬套.pdf) / [`M2`](output/drawings/M2_导磁背铁飞轮.pdf) / [`M3`](output/drawings/M3_换挡拨叉.pdf) / [`M4`](output/drawings/M4_轴承定位基准板.pdf) / [`亚克力顶盖`](output/drawings/REF_透明亚克力顶盖.pdf)）<br>[`output/dxf/`](output/dxf/)（6 份 `simhei.ttf` 中文 DXF：[`M1`](output/dxf/M1_shaft.dxf) / [`M1B`](output/dxf/M1B_bushing.dxf) / [`M2`](output/dxf/M2_flywheel.dxf) / [`M3`](output/dxf/M3_shift_fork.dxf) / [`M4`](output/dxf/M4_bearing_plates.dxf) / [`亚克力顶盖`](output/dxf/REF_acrylic_lid.dxf)） | 带 `simhei.ttf` 与 GB/T 图框标注，DXF 可直接 AutoCAD 打开；A4/A3 矢量 PDF 可直接打印进车间或发淘宝定制；预览图见 [`docs/images/drawings/`](docs/images/drawings/) |
 | **绕线电控与报告组** | [`docs/01_设计计算书与BOM清单.md`](docs/01_设计计算书与BOM清单.md)（含淘宝采购 BOM 与电磁算例） | [`docs/04_总装调试与电控实测手册.md`](docs/04_总装调试与电控实测手册.md) |
 | **SOLIDWORKS 查看总装** | [`output/step/FULL_ASSEMBLY.step`](output/step/FULL_ASSEMBLY.step)（全装配体 3D STEP 模型） | 直接拖入 SOLIDWORKS / Bambu Studio 检查装配关系 |
 
