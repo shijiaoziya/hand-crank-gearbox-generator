@@ -54,7 +54,7 @@ C_GEN = np.array([0.38, 0.44, 0.72])       # 发电机骨架：靛蓝
 PRINTED_PARTS: list[tuple[str, str, int, np.ndarray]] = [
     ("P1_gear_Z64_input", "一级主动大齿轮 (64T)", 1, C_GEAR),
     ("P2_gear_Z17_stage1", "一级从动小齿轮 (17T)", 1, C_GEAR),
-    ("P3_triple_sliding_cluster", "二级三联滑移齿轮 (35/46/53T)", 1, C_GEAR),
+    ("P3_triple_sliding_cluster", "二级三联滑移齿轮 (35/46/53T · 后端单D孔)", 1, C_GEAR),
     ("P4_output_gear_cluster", "输出轴三联齿轮 (35/24/17T)", 1, C_GEAR),
     ("P5A_housing_u_body", "主箱体 U 形主体 (10mm加厚侧壁)", 1, C_HOUSING),
     ("P5B_housing_front_wall", "主箱体前壁板 (平放免支撑)", 1, C_HOUSING),
@@ -83,15 +83,15 @@ C_ALUM = np.array([0.62, 0.68, 0.74])      # 6061铝：银灰
 METAL_PARTS: list[tuple[str, str, str, object, np.ndarray]] = [
     (
         "M1_intermediate_sliding_shaft",
-        "中间滑移双扁方轴",
-        "必做核心件 (×1) · 45钢车铣",
+        "中间滑移单D轴 (Ø16/14.00)",
+        "必做核心件 (×1) · 45钢车削+单面铣平",
         build_M1_intermediate_sliding_shaft,
         C_STEEL,
     ),
     (
         "M2_rotor_yoke_flywheel",
-        "导磁背铁飞轮 (0.48 kg · 导磁背铁+10mm台肩)",
-        "必做核心件 (×1) · 45钢车削+钻攻",
+        "导磁背铁飞轮 (0.45 kg · 线切割单D孔)",
+        "必做核心件 (×1) · 45钢车外圆+线切割",
         build_M2_rotor_yoke_flywheel,
         C_STEEL,
     ),
@@ -428,8 +428,8 @@ def main() -> int:
         title1 = name
         title2 = f"{cn_name}  |  {note}"
         is_m2 = name == "M2_rotor_yoke_flywheel"
-        azim = -135.0 if is_m2 else -46.0
-        elev = 30.0 if is_m2 else 26.0
+        azim = -155.0 if is_m2 else -46.0
+        elev = 18.0 if is_m2 else 26.0
         dx, dy, dz, n_faces = render_part_image(
             mesh, out_png, title1, title2, color, metallic=True, azim=azim, elev=elev
         )
@@ -445,8 +445,8 @@ def main() -> int:
         header_subtitle="黄金懒人高分组合：必做 M1 + M2 核心 2 件；M3/M4 为可选金属升级件（默认可由 3D 打印 P11/P12/P13 替代）",
         summary_lines=[
             "• 必做核心 2 件：",
-            "  1) M1 中间滑移双扁方轴 (45钢车+铣, Ø12.0/8.0mm扁方+后端Ø10)",
-            "  2) M2 导磁背铁飞轮 (45钢, Ø56×24+Ø26×10台肩, 0.48 kg)",
+            "  1) M1 滑移单D轴 (45钢, Ø16/14.0单D+后端Ø10)",
+            "  2) M2 导磁背铁飞轮 (45钢, Ø56×24 线切割单D孔, 0.45 kg)",
             "• 可选升级件 (若机床空余可加工)：",
             "  3) M3 线切割拨叉 / M4A·M4B 6061铝基准板",
             "• 工艺卡与 DXF：docs/03_金工车间加工工艺卡.md",

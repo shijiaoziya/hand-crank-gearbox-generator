@@ -36,14 +36,12 @@ from cad.params import (
     HOUSING_Y,
     HOUSING_Z,
     M2_BORE_ID,
+    M2_BORE_SINGLE_D_H,
     M2_DRUM_OD,
     M2_DRUM_X,
-    M2_SETSCREW_X,
-    M2_SHOULDER_OD,
-    M2_SHOULDER_X,
     P2_HUB_LEN,
-    P3_BORE_ACROSS,
     P3_BORE_DIA,
+    P3_BORE_SINGLE_D_H,
     P3_CENTERS_S0,
     P3_FLAT_BORE_LEN,
     P3_GROOVE_X_S0,
@@ -64,7 +62,6 @@ from cad.params import (
     P17_Y,
     P17_Z,
     ROD_DIA,
-    S_MID_FLAT_ACROSS,
     S_MID_FLAT_DIA,
     S_MID_FLAT_X,
     S_MID_GROOVE_W,
@@ -72,6 +69,9 @@ from cad.params import (
     S_MID_MID_X,
     S_MID_REAR_DIA,
     S_MID_ROUND_X,
+    S_MID_SINGLE_D_H,
+    S_OUT_REAR_X,
+    S_OUT_SINGLE_D_H,
     SHAFT_DIA_STD,
     SHIFT_POSITIONS,
     WALL_REAR_3DP_X,
@@ -241,6 +241,7 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
         ("GEN: P15 vs P6A", p15_all, p6a),
         ("GEN: M2 vs P6A", m2, p6a),
         ("GEN: M2 vs P5C", m2, p5c),
+        ("GEN: M2 vs REF_output_shaft", m2, out_shaft),
         ("GEN: P14B vs P14", p14b, p14),
         ("GEN: P14B vs M2", p14b, m2),
         ("GEN: P14B vs REF_magnets", p14b, ref_magnets),
@@ -312,7 +313,8 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
     """v1.2.2 自动化 DFA 物理可装配性断言（DFA-1 ~ DFA-9）。"""
     results: list[tuple[str, bool, str]] = []
 
-    # DFA-1: P3 后端 Ø16.3/12.3 双扁孔从 M1 后端 Ø10 滑入，全 4 挡整体在 [24, 114] 内且后端 12 mm 扁孔全程在 [58, 114] 内；P2 不与两道宽槽及 Ø16 台肩干涉
+    # DFA-1: P3 后端 Ø16.3/14.3 单 D 孔从 M1 后端 Ø10 滑入，全 4 挡整体在 [24, 114] 内且后端 12 mm 单 D 孔全程在 [58, 114] 内；
+    #        P2 不与两道宽槽及 Ø16 台肩干涉；旋转 90°/180° 均产生显著干涉证明单 D 机械防转锁死
     p3_s0_min = P3_CENTERS_S0[0] - B2 / 2.0
     p3_s0_max = P3_CENTERS_S0[-1] + B2 / 2.0
     p3_sn_max = P3_CENTERS_S0[-1] + SHIFT_POSITIONS["N"] + B2 / 2.0
@@ -320,10 +322,17 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
     p2_bb = build_P2_gear_Z17_stage1().val().BoundingBox()
     g1_end = S_MID_GROOVE_X0S[0] + S_MID_GROOVE_W
     g2_start = S_MID_GROOVE_X0S[1]
+    p3_flat_r_dist = P3_BORE_SINGLE_D_H - P3_BORE_DIA / 2.0
+    m1_check = build_M1_intermediate_sliding_shaft()
+    p3_check = build_P3_triple_sliding_cluster(0.0)
+    p3_rot90 = p3_check.rotate((0.0, Y_MID, Z_SHAFT), (1.0, Y_MID, Z_SHAFT), 90.0)
+    p3_rot180 = p3_check.rotate((0.0, Y_MID, Z_SHAFT), (1.0, Y_MID, Z_SHAFT), 180.0)
+    rot90_vol = brep_intersect_vol(m1_check, p3_rot90)
+    rot180_vol = brep_intersect_vol(m1_check, p3_rot180)
     dfa1 = (
-        P3_BORE_ACROSS > S_MID_REAR_DIA
+        p3_flat_r_dist > S_MID_REAR_DIA / 2.0
         and P3_BORE_DIA > S_MID_FLAT_DIA
-        and S_MID_FLAT_ACROSS < P3_BORE_ACROSS
+        and P3_BORE_SINGLE_D_H > S_MID_SINGLE_D_H
         and p3_s0_min >= S_MID_MID_X[0]
         and p3_sn_max <= S_MID_MID_X[1]
         and p3_flat_s0_min >= S_MID_FLAT_X[0]
@@ -331,11 +340,13 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
         and p2_bb.xmin >= g1_end - 1e-6
         and p2_bb.xmax <= g2_start + 1e-6
         and p2_bb.xmax <= S_MID_MID_X[0] + 1e-6
+        and rot90_vol > 50.0
+        and rot180_vol > 50.0
     )
     results.append((
-        "DFA-1 (M1+P3+P2 穿装与槽位)",
+        "DFA-1 (M1+P3单D防转穿装与槽位)",
         dfa1,
-        f"P3_across={P3_BORE_ACROSS}>{S_MID_REAR_DIA}, P3=[{p3_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_MID_X}, flat=[{p3_flat_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_FLAT_X}, P2=[{p2_bb.xmin:.1f},{p2_bb.xmax:.1f}]",
+        f"flat_r={p3_flat_r_dist:.2f}>{S_MID_REAR_DIA/2:.2f}, D_H={P3_BORE_SINGLE_D_H:.2f}>{S_MID_SINGLE_D_H:.2f}, rot90={rot90_vol:.1f}mm³, rot180={rot180_vol:.1f}mm³, P3=[{p3_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_MID_X}, flat=[{p3_flat_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_FLAT_X}, P2=[{p2_bb.xmin:.1f},{p2_bb.xmax:.1f}]",
     ))
 
     # DFA-2: P8 底部 -X 下垂耳片 Z∈[132,139] 与 M3/P11 水平同轴
@@ -483,42 +494,38 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
         f"Nuts_P5A={vol_nuts_p5a:.6f}, Nuts_P8_max={vol_nuts_p8_max:.6f} mm^3, M8_gap_P5B={gap_m8_p5b:.2f}mm, P2_hub={P2_HUB_LEN:.1f}mm",
     ))
 
-    # DFA-9: M2 台肩与 P5C 间距 >= 3.0 mm (实为 4.0 mm) 且 12点钟/9点钟双顶丝孔为真实贯通空孔
+    # DFA-9: M2 线切割单 D 孔配合与轴向锁紧体检
     m2 = build_M2_rotor_yoke_flywheel()
-    m2_p5c_gap = M2_SHOULDER_X[0] - WALL_REAR_3DP_X[1]
-    probe_12 = (
-        cq.Workplane("XY")
-        .workplane(offset=Z_SHAFT + 5.5)
-        .center(M2_SETSCREW_X, Y_OUT)
-        .circle(1.2)
-        .extrude(7.0)
+    out_shaft = build_REF_output_shaft()
+    bb_m2 = m2.val().BoundingBox()
+    env_ok = (
+        abs(bb_m2.xmin - M2_DRUM_X[0]) < 0.05
+        and abs(bb_m2.xmax - M2_DRUM_X[1]) < 0.05
     )
-    probe_9 = (
-        cq.Workplane("XZ")
-        .workplane(offset=-(Y_OUT - 5.5))
-        .center(M2_SETSCREW_X, Z_SHAFT)
-        .circle(1.2)
-        .extrude(7.0)
+    rot0_vol = brep_intersect_vol(m2, out_shaft)
+    fit_ok = (
+        rot0_vol <= VOL_TOL
+        and M2_BORE_ID > SHAFT_DIA_STD
+        and M2_BORE_SINGLE_D_H > S_OUT_SINGLE_D_H
     )
-    vol_p12 = brep_intersect_vol(m2, probe_12)
-    vol_p9 = brep_intersect_vol(m2, probe_9)
-    # 对比无孔 M2 实体体积减少 > 120 mm^3
-    sh_c = cq.Workplane("YZ").workplane(offset=M2_SHOULDER_X[0]).center(Y_OUT, Z_SHAFT).circle(M2_SHOULDER_OD / 2.0).extrude(M2_SHOULDER_X[1] - M2_SHOULDER_X[0])
-    dr_c = cq.Workplane("YZ").workplane(offset=M2_DRUM_X[0]).center(Y_OUT, Z_SHAFT).circle(M2_DRUM_OD / 2.0).extrude(M2_DRUM_X[1] - M2_DRUM_X[0])
-    m2_nodrill = sh_c.union(dr_c).faces("<X or >X").edges().chamfer(0.5).cut(
-        cq.Workplane("YZ").workplane(offset=M2_SHOULDER_X[0] - 1.0).center(Y_OUT, Z_SHAFT).circle(M2_BORE_ID / 2.0).extrude((M2_DRUM_X[1] - M2_SHOULDER_X[0]) + 2.0)
-    )
-    vol_removed = float(m2_nodrill.val().Volume()) - float(m2.val().Volume())
+    m2_rot90 = m2.rotate((0.0, Y_OUT, Z_SHAFT), (1.0, Y_OUT, Z_SHAFT), 90.0)
+    rot90_vol = brep_intersect_vol(m2_rot90, out_shaft)
+    m2_rot180 = m2.rotate((0.0, Y_OUT, Z_SHAFT), (1.0, Y_OUT, Z_SHAFT), 180.0)
+    rot180_vol = brep_intersect_vol(m2_rot180, out_shaft)
+    left_gap = M2_DRUM_X[0] - WALL_REAR_3DP_X[1]
+    right_gap = S_OUT_REAR_X - P14B_X[1]
     dfa9 = (
-        m2_p5c_gap >= 3.0 - 1e-6
-        and vol_p12 <= VOL_TOL
-        and vol_p9 <= VOL_TOL
-        and vol_removed > 120.0
+        env_ok
+        and fit_ok
+        and rot90_vol > 30.0
+        and rot180_vol > 50.0
+        and left_gap >= 10.0 - 1e-6
+        and right_gap >= 12.0 - 1e-6
     )
     results.append((
-        "DFA-9 (M2台肩净空+双顶丝孔)",
+        "DFA-9 (M2单D配合+防转+轴向留空)",
         dfa9,
-        f"M2_P5C_gap={m2_p5c_gap:.1f}mm, probe12={vol_p12:.4f}, probe9={vol_p9:.4f}, removed_vol={vol_removed:.1f}mm^3",
+        f"M2_X=[{bb_m2.xmin:.1f},{bb_m2.xmax:.1f}], bore={M2_BORE_ID}/{M2_BORE_SINGLE_D_H}>shaft={SHAFT_DIA_STD}/{S_OUT_SINGLE_D_H}, rot0={rot0_vol:.6f}, rot90={rot90_vol:.1f}>30, rot180={rot180_vol:.1f}>50, left_gap={left_gap:.1f}mm, right_gap={right_gap:.1f}mm",
     ))
 
     all_ok = all(ok for _, ok, _ in results)
@@ -607,17 +614,7 @@ def _draw_top_cutaway_ax(ax, shift_s: float, title: str, show_housing: bool = Tr
                 label="P5 主箱体",
             )
         )
-        # M2 导磁背铁飞轮（台肩 + 背铁鼓）
-        ax.add_patch(
-            patches.Rectangle(
-                (M2_SHOULDER_X[0], Y_OUT - M2_SHOULDER_OD / 2),
-                M2_SHOULDER_X[1] - M2_SHOULDER_X[0],
-                M2_SHOULDER_OD,
-                facecolor="#718096",
-                edgecolor="#4A5568",
-                alpha=0.85,
-            )
-        )
+        # M2 导磁背铁飞轮（纯圆柱 Ø56×24，无台肩）
         ax.add_patch(
             patches.Rectangle(
                 (M2_DRUM_X[0], Y_OUT - M2_DRUM_OD / 2),

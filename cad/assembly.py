@@ -34,19 +34,16 @@ from cad.params import (
     HOUSING_Z,
     L_INNER,
     M2_BORE_ID,
+    M2_BORE_SINGLE_D_H,
     M2_DRUM_OD,
     M2_DRUM_W,
     M2_DRUM_X,
-    M2_SETSCREW_X,
-    M2_SHOULDER_OD,
-    M2_SHOULDER_X,
     P3_GROOVE_CENTER_S0,
     P17_PIN_HOLE_DIA,
     P17_PIN_YZ,
     PLATE_FRONT_AL_X,
     PLATE_REAR_AL_X,
     ROD_DIA,
-    S_MID_FLAT_ACROSS,
     S_MID_FLAT_DIA,
     S_MID_FLAT_X,
     S_MID_GROOVE_DIA,
@@ -55,6 +52,7 @@ from cad.params import (
     S_MID_MID_X,
     S_MID_REAR_DIA,
     S_MID_ROUND_X,
+    S_MID_SINGLE_D_H,
     SHAFT_DIA_STD,
     Y_IN,
     Y_MID,
@@ -286,61 +284,54 @@ def _add_dxf_text(msp, text: str, pos: tuple[float, float], height: float = 3.5,
 
 
 def export_metal_dxf_drawings() -> None:
-    # 1. M1_shaft.dxf (主视图：X ∈ [-8, 128] 对齐到 0..136 + 右侧双扁方断面图)
+    # 1. M1_shaft.dxf (主视图：X ∈ [-8, 128] 对齐到 0..136 + 右侧单 D 断面图)
     doc, msp = _setup_dxf_doc()
     x_off = 8.0  # 将 X=-8 平移至 X=0
+    r16 = S_MID_FLAT_DIA / 2.0
+    hf = S_MID_SINGLE_D_H - r16
     segs = [
-        (0.0, S_MID_ROUND_X[0] + x_off, SHAFT_DIA_STD),
-        (S_MID_ROUND_X[0] + x_off, S_MID_ROUND_X[1] + x_off, S_MID_FLAT_DIA),
-        (S_MID_FLAT_X[0] + x_off, S_MID_FLAT_X[1] + x_off, S_MID_FLAT_DIA),
-        (S_MID_FLAT_X[1] + x_off, 128.0 + x_off, S_MID_REAR_DIA),
+        (0.0, S_MID_ROUND_X[0] + x_off, -SHAFT_DIA_STD / 2.0, SHAFT_DIA_STD / 2.0),
+        (S_MID_ROUND_X[0] + x_off, S_MID_ROUND_X[1] + x_off, -r16, r16),
+        (S_MID_FLAT_X[0] + x_off, S_MID_FLAT_X[1] + x_off, -r16, hf),
+        (S_MID_FLAT_X[1] + x_off, 128.0 + x_off, -S_MID_REAR_DIA / 2.0, S_MID_REAR_DIA / 2.0),
     ]
-    for x0, x1, dia in segs:
-        r = dia / 2.0
-        msp.add_lwpolyline([(x0, -r), (x1, -r), (x1, r), (x0, r), (x0, -r)], dxfattribs={"layer": "OUTLINE"})
-    # 仅中右双扁方段 [58, 114] 绘扁方棱线
-    hf = S_MID_FLAT_ACROSS / 2.0
-    msp.add_line((S_MID_FLAT_X[0] + x_off, hf), (S_MID_FLAT_X[1] + x_off, hf), dxfattribs={"layer": "OUTLINE"})
-    msp.add_line((S_MID_FLAT_X[0] + x_off, -hf), (S_MID_FLAT_X[1] + x_off, -hf), dxfattribs={"layer": "OUTLINE"})
+    for x0, x1, y_bot, y_top in segs:
+        msp.add_lwpolyline([(x0, y_bot), (x1, y_bot), (x1, y_top), (x0, y_top), (x0, y_bot)], dxfattribs={"layer": "OUTLINE"})
     msp.add_line((-5.0, 0.0), (141.0, 0.0), dxfattribs={"layer": "CENTER"})
-    # 右侧断面图 (中心在 X=165, Y=0)
+    # 右侧单 D 断面图 (中心在 X=165, Y=0)
     cx = 165.0
-    r12 = S_MID_FLAT_DIA / 2.0
-    ang = math.degrees(math.asin(hf / r12))
-    msp.add_arc((cx, 0.0), r12, ang, 180.0 - ang, dxfattribs={"layer": "OUTLINE"})
-    msp.add_arc((cx, 0.0), r12, 180.0 + ang, 360.0 - ang, dxfattribs={"layer": "OUTLINE"})
-    dx = math.sqrt(r12**2 - hf**2)
+    ang = math.degrees(math.asin(hf / r16))
+    msp.add_arc((cx, 0.0), r16, (180.0 - ang) % 360.0, (360.0 + ang) % 360.0, dxfattribs={"layer": "OUTLINE"})
+    dx = math.sqrt(r16**2 - hf**2)
     msp.add_line((cx - dx, hf), (cx + dx, hf), dxfattribs={"layer": "OUTLINE"})
-    msp.add_line((cx - dx, -hf), (cx + dx, -hf), dxfattribs={"layer": "OUTLINE"})
     _add_dxf_text(
         msp,
-        f"M1 中间滑移轴 (45钢调质) 总长 136.0 mm | 前端 Ø{SHAFT_DIA_STD:.0f} g6 | 中左纯圆 Ø{S_MID_FLAT_DIA:.0f} | 中右双扁 {S_MID_FLAT_ACROSS:.1f} / Ø{S_MID_FLAT_DIA:.0f} | 后端 Ø{S_MID_REAR_DIA:.0f} | 2×槽宽{S_MID_GROOVE_W:.1f}",
+        f"M1 中间滑移轴 (45钢调质) 总长 136.0 mm | 前端 Ø{SHAFT_DIA_STD:.0f} g6 | 中左纯圆 Ø{S_MID_FLAT_DIA:.0f} | 中右单D {S_MID_SINGLE_D_H:.1f} / Ø{S_MID_FLAT_DIA:.0f} | 后端 Ø{S_MID_REAR_DIA:.0f} | 2×槽宽{S_MID_GROOVE_W:.1f}",
         (0.0, 18.0),
     )
     doc.saveas(str(DXF_DIR / "M1_shaft.dxf"))
 
-    # 2. M2_flywheel.dxf (正视图 + 阶梯剖视图：Ø56×24 导磁背铁鼓 + Ø26×6 前锁紧台肩)
+    # 2. M2_flywheel.dxf (正视图 + 全剖侧视图：Ø56×24 纯圆柱导磁背铁鼓 + 线切割单 D 孔)
     doc, msp = _setup_dxf_doc()
     msp.add_circle((0.0, 0.0), M2_DRUM_OD / 2.0, dxfattribs={"layer": "OUTLINE"})
-    msp.add_circle((0.0, 0.0), M2_SHOULDER_OD / 2.0, dxfattribs={"layer": "OUTLINE"})
-    msp.add_circle((0.0, 0.0), M2_BORE_ID / 2.0, dxfattribs={"layer": "OUTLINE"})
+    r_b = M2_BORE_ID / 2.0
+    yf_b = M2_BORE_SINGLE_D_H - r_b
+    ang_b = math.degrees(math.asin(yf_b / r_b))
+    dx_b = math.sqrt(r_b**2 - yf_b**2)
+    msp.add_arc((0.0, 0.0), r_b, (180.0 - ang_b) % 360.0, (360.0 + ang_b) % 360.0, dxfattribs={"layer": "OUTLINE"})
+    msp.add_line((-dx_b, yf_b), (dx_b, yf_b), dxfattribs={"layer": "OUTLINE"})
     msp.add_line((-34.0, 0.0), (34.0, 0.0), dxfattribs={"layer": "CENTER"})
     msp.add_line((0.0, -34.0), (0.0, 34.0), dxfattribs={"layer": "CENTER"})
-    # 侧视图 (X 对齐到 55..85，分别绘制 Ø26×6 台肩和 Ø56×24 背铁鼓)
-    sh_len = M2_SHOULDER_X[1] - M2_SHOULDER_X[0]
-    x_sh0 = 55.0
-    x_sh1 = x_sh0 + sh_len
-    x_dr1 = x_sh1 + M2_DRUM_W
-    r_sh = M2_SHOULDER_OD / 2.0
+    # 侧视图 (X 对齐到 55..79，Ø56×24 纯圆柱)
+    x_dr0 = 55.0
+    x_dr1 = x_dr0 + M2_DRUM_W
     r_dr = M2_DRUM_OD / 2.0
-    r_bore = M2_BORE_ID / 2.0
-    msp.add_lwpolyline([(x_sh0, -r_sh), (x_sh1, -r_sh), (x_sh1, r_sh), (x_sh0, r_sh), (x_sh0, -r_sh)], dxfattribs={"layer": "OUTLINE"})
-    msp.add_lwpolyline([(x_sh1, -r_dr), (x_dr1, -r_dr), (x_dr1, r_dr), (x_sh1, r_dr), (x_sh1, -r_dr)], dxfattribs={"layer": "OUTLINE"})
-    msp.add_line((x_sh0, r_bore), (x_dr1, r_bore), dxfattribs={"layer": "CENTER"})
-    msp.add_line((x_sh0, -r_bore), (x_dr1, -r_bore), dxfattribs={"layer": "CENTER"})
+    msp.add_lwpolyline([(x_dr0, -r_dr), (x_dr1, -r_dr), (x_dr1, r_dr), (x_dr0, r_dr), (x_dr0, -r_dr)], dxfattribs={"layer": "OUTLINE"})
+    msp.add_line((x_dr0, yf_b), (x_dr1, yf_b), dxfattribs={"layer": "CENTER"})
+    msp.add_line((x_dr0, -r_b), (x_dr1, -r_b), dxfattribs={"layer": "CENTER"})
     _add_dxf_text(
         msp,
-        f"M2 导磁背铁飞轮 (45钢车削) Ø{M2_DRUM_OD:.0f}×{M2_DRUM_W:.0f} + 台肩 Ø{M2_SHOULDER_OD:.0f}×{sh_len:.0f} | 孔 Ø{M2_BORE_ID:.0f} H7 | 2×M4 顶丝(X={M2_SETSCREW_X:.0f})",
+        f"M2 导磁背铁飞轮 (45钢) Ø{M2_DRUM_OD:.0f}×{M2_DRUM_W:.0f} | 线切割单D孔 Ø{M2_BORE_ID:.2f} / 单D 8.55",
         (-34.0, 38.0),
     )
     doc.saveas(str(DXF_DIR / "M2_flywheel.dxf"))
@@ -401,35 +392,39 @@ def render_metal_blueprint_png() -> None:
     # 1. M1 中间滑移轴 (4段阶梯 + 2道宽3.2mm槽)
     ax = axes[0, 0]
     style_ax(ax, "M1 中间滑移轴 (45钢调质) — 总长 136.0 mm (无需衬套)")
-    for x0, x1, d in [
-        (-8, S_MID_ROUND_X[0], SHAFT_DIA_STD),
-        (S_MID_ROUND_X[0], S_MID_ROUND_X[1], S_MID_FLAT_DIA),
-        (S_MID_FLAT_X[0], S_MID_FLAT_X[1], S_MID_FLAT_DIA),
-        (S_MID_FLAT_X[1], 128, S_MID_REAR_DIA),
+    r16 = S_MID_FLAT_DIA / 2.0
+    hf_d = S_MID_SINGLE_D_H - r16
+    for x0, x1, y_bot, y_top in [
+        (-8, S_MID_ROUND_X[0], -SHAFT_DIA_STD / 2.0, SHAFT_DIA_STD / 2.0),
+        (S_MID_ROUND_X[0], S_MID_ROUND_X[1], -r16, r16),
+        (S_MID_FLAT_X[0], S_MID_FLAT_X[1], -r16, hf_d),
+        (S_MID_FLAT_X[1], 128, -S_MID_REAR_DIA / 2.0, S_MID_REAR_DIA / 2.0),
     ]:
-        ax.add_patch(patches.Rectangle((x0, -d / 2), x1 - x0, d, fill=False, edgecolor="#E6F1FF", lw=1.6))
+        ax.add_patch(patches.Rectangle((x0, y_bot), x1 - x0, y_top - y_bot, fill=False, edgecolor="#E6F1FF", lw=1.6))
     for gx0 in S_MID_GROOVE_X0S:
         ax.add_patch(patches.Rectangle((gx0, -S_MID_GROOVE_DIA / 2), S_MID_GROOVE_W, S_MID_GROOVE_DIA, fill=False, edgecolor="#FFD166", lw=1.0))
-    ax.plot([S_MID_FLAT_X[0], S_MID_FLAT_X[1]], [S_MID_FLAT_ACROSS / 2.0, S_MID_FLAT_ACROSS / 2.0], color="#7CC6FE", lw=1.1)
-    ax.plot([S_MID_FLAT_X[0], S_MID_FLAT_X[1]], [-S_MID_FLAT_ACROSS / 2.0, -S_MID_FLAT_ACROSS / 2.0], color="#7CC6FE", lw=1.1)
     ax.axhline(0, color="#FF6B6B", ls="-.", lw=0.8)
     ax.annotate("前端 Ø10 g6 (2槽宽3.2)", xy=(6, 5), xytext=(-10, 12), color="#FFD166", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#FFD166"))
     ax.annotate(f"中左纯圆 Ø{S_MID_FLAT_DIA:.0f}", xy=(41, S_MID_FLAT_DIA / 2.0), xytext=(22, 14), color="#9EE493", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#9EE493"))
-    ax.annotate(f"中右双扁 Ø{S_MID_FLAT_DIA:.0f}/{S_MID_FLAT_ACROSS:.0f}", xy=(86, S_MID_FLAT_DIA / 2.0), xytext=(68, 14), color="#FFD166", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#FFD166"))
+    ax.annotate(f"中右单D Ø{S_MID_FLAT_DIA:.0f}/{S_MID_SINGLE_D_H:.0f}", xy=(86, hf_d), xytext=(68, 14), color="#FFD166", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#FFD166"))
     ax.annotate(f"后端 Ø{S_MID_REAR_DIA:.0f} 直进轴承", xy=(121, -S_MID_REAR_DIA / 2.0), xytext=(88, -16), color="#9EE493", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#9EE493"))
     ax.set_xlim(-18, 138)
     ax.set_ylim(-20, 22)
 
     # 2. M2 导磁背铁飞轮
     ax = axes[0, 1]
-    sh_len = M2_SHOULDER_X[1] - M2_SHOULDER_X[0]
-    style_ax(ax, f"M2 导磁背铁飞轮 (45钢车削) — Ø{M2_DRUM_OD:.0f}×{M2_DRUM_W:.0f} + Ø{M2_SHOULDER_OD:.0f}×{sh_len:.0f} mm")
-    for r, ls in [(M2_DRUM_OD / 2.0, "-"), (M2_SHOULDER_OD / 2.0, "--"), (M2_BORE_ID / 2.0, "-")]:
-        ax.add_patch(patches.Circle((0, 0), r, fill=False, edgecolor="#E6F1FF", ls=ls, lw=1.5))
+    style_ax(ax, f"M2 导磁背铁飞轮 (45钢) — Ø{M2_DRUM_OD:.0f}×{M2_DRUM_W:.0f} 线切割单D孔")
+    ax.add_patch(patches.Circle((0, 0), M2_DRUM_OD / 2.0, fill=False, edgecolor="#E6F1FF", ls="-", lw=1.5))
+    r_b = M2_BORE_ID / 2.0
+    yf_b = M2_BORE_SINGLE_D_H - r_b
+    ang_b = math.degrees(math.asin(yf_b / r_b))
+    dx_b = math.sqrt(r_b**2 - yf_b**2)
+    ax.add_patch(patches.Arc((0, 0), 2 * r_b, 2 * r_b, theta1=180.0 - ang_b, theta2=360.0 + ang_b, edgecolor="#7CC6FE", lw=1.5))
+    ax.plot([-dx_b, dx_b], [yf_b, yf_b], color="#7CC6FE", lw=1.5)
     ax.axhline(0, color="#FF6B6B", ls="-.", lw=0.8)
     ax.axvline(0, color="#FF6B6B", ls="-.", lw=0.8)
     ax.annotate(f"导磁背铁鼓 Ø{M2_DRUM_OD:.0f}×{M2_DRUM_W:.0f}", xy=(20, 20), xytext=(24, 28), color="#FFD166", fontsize=9, arrowprops=dict(arrowstyle="->", color="#FFD166"))
-    ax.annotate(f"台肩 Ø{M2_SHOULDER_OD:.0f} + 2×M4 顶丝", xy=(0, 13), xytext=(-40, -32), color="#FFD166", fontsize=9, arrowprops=dict(arrowstyle="->", color="#FFD166"))
+    ax.annotate(f"线切割单D孔 Ø{M2_BORE_ID:.2f} / 单D {M2_BORE_SINGLE_D_H:.2f}", xy=(0, yf_b), xytext=(-42, -32), color="#FFD166", fontsize=9, arrowprops=dict(arrowstyle="->", color="#FFD166"))
     ax.set_xlim(-45, 55)
     ax.set_ylim(-40, 40)
 

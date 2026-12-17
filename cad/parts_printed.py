@@ -44,8 +44,8 @@ from cad.params import (
     M4_THROUGH_HOLE_PRINT,
     P2_HUB_DIA,
     P2_HUB_LEN,
-    P3_BORE_ACROSS,
     P3_BORE_DIA,
+    P3_BORE_SINGLE_D_H,
     P3_CENTERS_S0,
     P3_FLAT_BORE_LEN,
     P3_GROOVE_CENTER_S0,
@@ -193,7 +193,7 @@ def build_P2_gear_Z17_stage1() -> cq.Workplane:
 
 
 def build_P3_triple_sliding_cluster(shift_s: float = 0.0) -> cq.Workplane:
-    """P3: 35T/46T/53T 一体三联滑移齿轮（前端37mm为Ø16.3纯圆孔，后端12mm为Ø16.3/12.3双扁孔，含Ø36×16mm拨叉腰槽）。"""
+    """P3: 35T/46T/53T 一体三联滑移齿轮（前端37mm为Ø16.3纯圆孔，后端12mm为Ø16.3/14.3单D孔，含Ø36×16mm拨叉腰槽）。"""
     x_min = P3_CENTERS_S0[0] - B2 / 2.0 + shift_s   # 25.0 + s
     x_max = P3_CENTERS_S0[-1] + B2 / 2.0 + shift_s  # 74.0 + s
     flat_x0 = x_max - P3_FLAT_BORE_LEN              # 62.0 + s
@@ -202,13 +202,13 @@ def build_P3_triple_sliding_cluster(shift_s: float = 0.0) -> cq.Workplane:
     sleeve = _extrude_x_cyl(x_min, x_max, Y_MID, Z_SHAFT, P3_GROOVE_DIA)
 
     # 内孔分两段：前端 [x_min - 1.0, x_max - P3_FLAT_BORE_LEN] 切 Ø16.3 纯圆孔；
-    # 后端 [x_max - P3_FLAT_BORE_LEN - 0.1, x_max + 1.0] 切 Ø16.3 / 12.3 双扁孔
-    from cad.gears import make_double_flat_wire
+    # 后端 [x_max - P3_FLAT_BORE_LEN, x_max + 1.0] 切 Ø16.3 / 14.3 单 D 孔
+    from cad.gears import make_single_d_wire
 
     bore_round = _extrude_x_cyl(x_min - 1.0, flat_x0, Y_MID, Z_SHAFT, P3_BORE_DIA)
     flat_len = P3_FLAT_BORE_LEN + 1.0
-    bore_flat_local = make_double_flat_wire(
-        cq.Workplane("XY"), P3_BORE_DIA, P3_BORE_ACROSS
+    bore_flat_local = make_single_d_wire(
+        cq.Workplane("XY"), P3_BORE_DIA, P3_BORE_SINGLE_D_H
     ).extrude(flat_len)
     bore_flat = bore_flat_local.rotate((0, 0, 0), (0, 1, 0), 90.0).translate(
         (flat_x0, Y_MID, Z_SHAFT)
@@ -866,15 +866,15 @@ def build_P10_tolerance_test_jig() -> cq.Workplane:
         )
         card = card.cut(hole)
 
-    # 3× 双扁方滑移槽测试 8.2 / 8.3 / 8.4 (Ø12.3, 兼容 v1.0.0)
-    from cad.gears import make_double_flat_wire
+    # 3× M1/P3 单 D 滑移孔测试 14.2 / 14.3 / 14.4 (Ø16.3)
+    from cad.gears import make_single_d_wire
 
-    for idx, flat in enumerate([8.2, 8.3, 8.4]):
+    for idx, flat_h in enumerate([P3_BORE_SINGLE_D_H - 0.1, P3_BORE_SINGLE_D_H, P3_BORE_SINGLE_D_H + 0.1]):
         cx = -42.0 + idx * 22.0
-        slot = make_double_flat_wire(
+        slot = make_single_d_wire(
             cq.Workplane("XY").workplane(offset=-0.5).center(cx, -14.0),
             P3_BORE_DIA,
-            flat,
+            flat_h,
         ).extrude(9.0)
         card = card.cut(slot)
 

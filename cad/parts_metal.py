@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import cadquery as cq
 
-from cad.gears import make_double_flat_wire
+from cad.gears import make_double_flat_wire, make_single_d_wire
 from cad.params import (
     ACRYLIC_HOLE_DIA,
     ACRYLIC_WINDOW_L,
@@ -37,12 +37,11 @@ from cad.params import (
     M1B_ID,
     M1B_OD,
     M1B_X,
+    M2_BORE_ACROSS,
     M2_BORE_ID,
+    M2_BORE_SINGLE_D_H,
     M2_DRUM_OD,
     M2_DRUM_X,
-    M2_SETSCREW_X,
-    M2_SHOULDER_OD,
-    M2_SHOULDER_X,
     MAGNET_LEN,
     MAGNET_R_IN,
     MAGNET_THICK,
@@ -60,7 +59,6 @@ from cad.params import (
     ROD_SPAN_X,
     S_IN_FRONT_X,
     S_IN_REAR_X,
-    S_MID_FLAT_ACROSS,
     S_MID_FLAT_DIA,
     S_MID_FLAT_X,
     S_MID_GROOVE_DIA,
@@ -69,8 +67,12 @@ from cad.params import (
     S_MID_MID_X,
     S_MID_REAR_DIA,
     S_MID_ROUND_X,
+    S_MID_SINGLE_D_H,
+    S_OUT_FLAT_ACROSS,
+    S_OUT_FLAT_X,
     S_OUT_FRONT_X,
     S_OUT_REAR_X,
+    S_OUT_SINGLE_D_H,
     SHAFT_DIA_STD,
     STATOR_CORE_DIA,
     STATOR_CORE_LEN,
@@ -114,7 +116,7 @@ def _extrude_x_cylinder(x0: float, x1: float, y: float, z: float, dia: float) ->
 
 
 def build_M1_intermediate_sliding_shaft() -> cq.Workplane:
-    """M1: 4段阶梯滑移轴（前端Ø10[-8,24] + 中左纯圆Ø16[24,58] + 中右双扁Ø16/12[58,114] + 后端Ø10[114,128]），含两道3.2mm宽槽。"""
+    """M1: 4段阶梯滑移轴（前端Ø10[-8,24] + 中左纯圆Ø16[24,58] + 中右单D Ø16/14[58,114] + 后端Ø10[114,128]），含两道3.2mm宽槽。"""
     x_front = BEARING_FRONT_X[0]     # -8.0
     x_rear = BEARING_REAR_X[1]       # 128.0
     round_x0, round_x1 = S_MID_ROUND_X  # (24.0, 58.0)
@@ -124,9 +126,9 @@ def build_M1_intermediate_sliding_shaft() -> cq.Workplane:
     front_seg = _extrude_x_cylinder(x_front, round_x0, Y_MID, Z_SHAFT, SHAFT_DIA_STD)
     # 2. 中左纯圆 Ø16.0 轴段 [24.0, 58.0] (34 mm)
     round_seg = _extrude_x_cylinder(round_x0, round_x1, Y_MID, Z_SHAFT, S_MID_FLAT_DIA)
-    # 3. 中右双扁 Ø16.0 / 12.0 滑移段 [58.0, 114.0] (56 mm)
-    flat_local = make_double_flat_wire(
-        cq.Workplane("XY"), S_MID_FLAT_DIA, S_MID_FLAT_ACROSS
+    # 3. 中右单 D Ø16.0 / 14.0 滑移段 [58.0, 114.0] (56 mm)
+    flat_local = make_single_d_wire(
+        cq.Workplane("XY"), S_MID_FLAT_DIA, S_MID_SINGLE_D_H
     ).extrude(flat_x1 - flat_x0)
     flat_seg = (
         flat_local.rotate((0, 0, 0), (0, 1, 0), 90.0)
@@ -156,38 +158,22 @@ def build_M1B_rear_bushing() -> cq.Workplane:
 
 
 def build_M2_rotor_yoke_flywheel() -> cq.Workplane:
-    """M2: 45 钢车削导磁背铁飞轮（前锁紧台肩 Ø26×6 + 导磁背铁鼓 Ø56×24 + Ø10 孔 + 2×M4 顶丝孔）。"""
-    sh_x0, sh_x1 = M2_SHOULDER_X
+    """M2: 45 钢导磁背铁飞轮（纯圆柱 Ø56.00×24.00 mm + 线切割单 D 孔 Ø10.05/8.55，双端倒角 0.5×45°）。"""
     dr_x0, dr_x1 = M2_DRUM_X
 
-    shoulder = _extrude_x_cylinder(sh_x0, sh_x1, Y_OUT, Z_SHAFT, M2_SHOULDER_OD)
-    drum = _extrude_x_cylinder(dr_x0, dr_x1, Y_OUT, Z_SHAFT, M2_DRUM_OD)
-    fw = shoulder.union(drum)
-
-    # 外缘 45° 倒角 0.5 mm
+    # 纯圆柱 Ø56.00 × 24.00 mm，双端外缘 0.5×45° 倒角（无台肩、无 M4 顶丝孔）
+    fw = _extrude_x_cylinder(dr_x0, dr_x1, Y_OUT, Z_SHAFT, M2_DRUM_OD)
     fw = fw.faces("<X or >X").edges().chamfer(0.5)
 
-    # 中心 Ø10 轴孔
-    bore = _extrude_x_cylinder(sh_x0 - 1.0, dr_x1 + 1.0, Y_OUT, Z_SHAFT, M2_BORE_ID)
+    # 线切割贯穿中心单 D 孔（Ø10.05 / 8.55）
+    bore_local = make_single_d_wire(
+        cq.Workplane("XY"), M2_BORE_ID, M2_BORE_SINGLE_D_H
+    ).extrude((dr_x1 - dr_x0) + 2.0)
+    bore = (
+        bore_local.rotate((0, 0, 0), (0, 1, 0), 90.0)
+        .translate((dr_x0 - 1.0, Y_OUT, Z_SHAFT))
+    )
     fw = fw.cut(bore)
-
-    # 2×M4 顶丝径向孔（底孔 Ø3.3 mm），位于前锁紧台肩中心 X = M2_SETSCREW_X (143.0)，互成 90°
-    r_sh = M2_SHOULDER_OD / 2.0
-    set_z = (
-        cq.Workplane("XY")
-        .workplane(offset=Z_SHAFT)
-        .center(M2_SETSCREW_X, Y_OUT)
-        .circle(3.3 / 2.0)
-        .extrude(r_sh + 2.0)
-    )
-    set_y = (
-        cq.Workplane("XZ")
-        .workplane(offset=-Y_OUT)
-        .center(M2_SETSCREW_X, Z_SHAFT)
-        .circle(3.3 / 2.0)
-        .extrude(r_sh + 2.0)
-    )
-    fw = fw.cut(set_z).cut(set_y)
 
     return fw
 
@@ -337,7 +323,17 @@ def build_REF_input_shaft() -> cq.Workplane:
 
 
 def build_REF_output_shaft() -> cq.Workplane:
-    return _extrude_x_cylinder(S_OUT_FRONT_X, S_OUT_REAR_X, Y_OUT, Z_SHAFT, SHAFT_DIA_STD)
+    """REF_output_shaft: 前端纯圆段 [-10.0, 146.0] Ø10.0 + 后端单 D 铣扁段 [146.0, 188.0] Ø10.0/8.50。"""
+    flat_x0, flat_x1 = S_OUT_FLAT_X
+    front_seg = _extrude_x_cylinder(S_OUT_FRONT_X, flat_x0, Y_OUT, Z_SHAFT, SHAFT_DIA_STD)
+    flat_local = make_single_d_wire(
+        cq.Workplane("XY"), SHAFT_DIA_STD, S_OUT_SINGLE_D_H
+    ).extrude(flat_x1 - flat_x0)
+    flat_seg = (
+        flat_local.rotate((0, 0, 0), (0, 1, 0), 90.0)
+        .translate((flat_x0, Y_OUT, Z_SHAFT))
+    )
+    return front_seg.union(flat_seg)
 
 
 def build_REF_shift_rod() -> cq.Workplane:

@@ -124,27 +124,29 @@ def scan_shift_interference(step_mm: float = 0.5) -> tuple[bool, float, list[dic
 
 
 def calc_flywheel_metrics() -> dict:
-    """计算升级版导磁背铁飞轮 M2（Ø56×24 mm 鼓 + Ø26×6 mm 锁紧台肩，Ø10孔，45钢）的质量与转动惯量。"""
+    """计算导磁背铁飞轮 M2（Ø56×24 mm 纯圆柱扣除精确线切割单 D 孔 Ø10.05/8.55，45 钢）的质量与转动惯量。"""
     r_in = (P.M2_BORE_ID / 2.0) / 1000.0
-    # 前锁紧台肩 Ø26×6
-    r_sh = (P.M2_SHOULDER_OD / 2.0) / 1000.0
-    w_sh = (P.M2_SHOULDER_X[1] - P.M2_SHOULDER_X[0]) / 1000.0
-    vol_sh = math.pi * (r_sh**2 - r_in**2) * w_sh
-    mass_sh = P.FLYWHEEL_DENSITY_KG_M3 * vol_sh
-    inertia_sh = 0.5 * mass_sh * (r_sh**2 + r_in**2)
+    y_f = (P.M2_BORE_SINGLE_D_H - P.M2_BORE_ID / 2.0) / 1000.0
+    alpha = math.acos(y_f / r_in)
+    sqrt_term = math.sqrt(r_in**2 - y_f**2)
+    a_seg = r_in**2 * alpha - y_f * sqrt_term
+    a_sd = math.pi * r_in**2 - a_seg
+    j_seg = 0.5 * (r_in**4) * alpha - (1.0 / 6.0) * y_f * sqrt_term * (r_in**2 + 2.0 * y_f**2)
+    j_sd = 0.5 * math.pi * (r_in**4) - j_seg
 
-    # 导磁背铁鼓 Ø56×24
+    # 导磁背铁鼓 Ø56×24（无台肩）
     r_dr = (P.M2_DRUM_OD / 2.0) / 1000.0
     w_dr = P.M2_DRUM_W / 1000.0
-    vol_dr = math.pi * (r_dr**2 - r_in**2) * w_dr
+    vol_dr = (math.pi * r_dr**2 - a_sd) * w_dr
     mass_dr = P.FLYWHEEL_DENSITY_KG_M3 * vol_dr
-    inertia_dr = 0.5 * mass_dr * (r_dr**2 + r_in**2)
+    inertia_dr = P.FLYWHEEL_DENSITY_KG_M3 * w_dr * (0.5 * math.pi * r_dr**4 - j_sd)
 
     return {
-        "mass_kg": mass_sh + mass_dr,
-        "inertia_kg_m2": inertia_sh + inertia_dr,
-        "mass_shoulder_kg": mass_sh,
+        "mass_kg": mass_dr,
+        "inertia_kg_m2": inertia_dr,
         "mass_drum_kg": mass_dr,
+        "a_sd_mm2": a_sd * 1e6,
+        "a_dd_mm2": a_sd * 1e6,
     }
 
 
@@ -225,14 +227,13 @@ def plot_performance_charts(ratios: dict[str, float], fw_inertia: float, out_pat
     ax3.grid(True, linestyle="--", alpha=0.45)
     ax3.legend(loc="upper left", fontsize=8.5)
 
-    # 子图 4：M2 导磁背铁飞轮 (Ø56×24 + Ø26×10 45钢) 旋转储能曲线
+    # 子图 4：M2 导磁背铁飞轮 (Ø56×24 线切割单D孔 45钢) 旋转储能曲线
     ax4 = axes[1, 1]
     for label, ratio in ratios.items():
         omega = (rpm_in * ratio) * 2.0 * math.pi / 60.0
         ek = 0.5 * fw_inertia * (omega**2)
         ax4.plot(rpm_in, ek, linewidth=2.2, color=colors[label], label=label)
-    sh_w = P.M2_SHOULDER_X[1] - P.M2_SHOULDER_X[0]
-    ax4.set_title(f"M2 导磁背铁飞轮 (Ø56×24+Ø26×{sh_w:.0f}, $J={fw_inertia*1e4:.3f}\\times 10^{{-4}}$ kg·m²) 储能")
+    ax4.set_title(f"M2 导磁背铁飞轮 (Ø56×24 线切割单D孔, $J={fw_inertia*1e4:.3f}\\times 10^{{-4}}$ kg·m²) 储能")
     ax4.set_xlabel("手摇输入转速 (RPM)")
     ax4.set_ylabel("飞轮动能 (J)")
     ax4.grid(True, linestyle="--", alpha=0.45)
@@ -307,9 +308,8 @@ def main() -> None:
         "3挡 (11.74x)": i1 * (P.P3_TEETH[2] / P.P4_TEETH[2]),
     }
     fw = calc_flywheel_metrics()
-    sh_w = P.M2_SHOULDER_X[1] - P.M2_SHOULDER_X[0]
-    print(f"\n[4] 导磁背铁飞轮 M2 (Ø56×24 + Ø26×{sh_w:.0f} mm, Ø10孔, 45钢) 与 12极9槽三相发电工况")
-    print(f"  - 飞轮总质量 = {fw['mass_kg']:.4f} kg (台肩 {fw['mass_shoulder_kg']:.4f} kg + 鼓体 {fw['mass_drum_kg']:.4f} kg)")
+    print(f"\n[4] 导磁背铁飞轮 M2 (Ø56×24 mm, 线切割单D孔 Ø{P.M2_BORE_ID:.2f}/{P.M2_BORE_SINGLE_D_H:.2f}, 45钢) 与 12极9槽三相发电工况")
+    print(f"  - 飞轮总质量 = {fw['mass_kg']:.4f} kg (单D孔截面积 {fw['a_sd_mm2']:.2f} mm^2)")
     print(f"  - 转动惯量 J = {fw['inertia_kg_m2']:.6e} kg·m^2")
     print(
         f"  - 电磁模型: p={P.GEN_POLE_PAIRS}, 9槽Y接(每相3线圈×{P.GEN_TURNS_PER_COIL}匝), "

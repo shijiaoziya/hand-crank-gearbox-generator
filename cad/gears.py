@@ -172,6 +172,28 @@ def make_double_flat_wire(
     )
 
 
+def make_single_d_wire(
+    wp: cq.Workplane, outer_dia: float, flat_height: float
+) -> cq.Workplane:
+    """
+    在局部 XY 平面绘制标准单 D 封闭线框：
+    - 半径 r = outer_dia / 2.0
+    - 单平面在 y = +y_flat（y_flat = flat_height - r），底部圆弧完整保留至 y = -r
+    - dx = math.sqrt(r**2 - y_flat**2)
+    """
+    r = outer_dia / 2.0
+    y_flat = flat_height - r
+    if y_flat >= r:
+        return wp.circle(r)
+    dx = math.sqrt(r**2 - y_flat**2)
+    return (
+        wp.moveTo(dx, y_flat)
+        .lineTo(-dx, y_flat)
+        .threePointArc((0.0, -r), (dx, y_flat))
+        .close()
+    )
+
+
 def make_spur_gear(
     z: int,
     width: float,

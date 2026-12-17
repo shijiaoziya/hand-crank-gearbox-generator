@@ -48,19 +48,23 @@ SHAFT_DIA_STD: float = 10.0          # 输入/输出/轴承位标准轴径 Ø10
 S_IN_FRONT_X: float = -38.0          # 前端伸出至 X=-38.0 装手摇曲柄
 S_IN_REAR_X: float = 128.0
 
-# 中间滑移轴 S_mid（金属件 M1）— # 2026-12-17 v1.2.2 车间工艺优化（中左纯圆+中右双扁+后端Ø10直进轴承，取消M1B/P18）
-S_MID_FLAT_DIA: float = 16.0         # 中间段外圆 Ø16.0 mm # 2026-12-17 v1.2.2 车间工艺优化
-S_MID_FLAT_ACROSS: float = 12.0      # 对称双扁方跨距 12.0 mm # 2026-12-17 v1.2.2 车间工艺优化
-S_MID_MID_X: tuple[float, float] = (24.0, 114.0)        # 中间 Ø16 总区间（中左 34 + 中右 56 = 90 mm） # 2026-12-17 v1.2.2 车间工艺优化
-S_MID_ROUND_X: tuple[float, float] = (24.0, 58.0)       # 中左 34.0 mm 纯圆段，不铣扁 # 2026-12-17 v1.2.2 车间工艺优化
-S_MID_FLAT_X: tuple[float, float] = (58.0, 114.0)       # 中右 56.0 mm 局部双扁段，右端开口直进刀 # 2026-12-17 v1.2.2 车间工艺优化
-S_MID_REAR_DIA: float = 10.0         # 后端恢复 Ø10 直接进后 6000-2RS 轴承，彻底取消 M1B/P18 # 2026-12-17 v1.2.2 车间工艺优化
-S_MID_GROOVE_X0S: tuple[float, float] = (1.5, 19.5)     # 两道卡簧/退刀槽左端坐标（距左端 -8.0 分别为 9.5 与 27.5 mm） # 2026-12-17 v1.2.2 车间工艺优化
-S_MID_GROOVE_W: float = 3.2          # 槽宽 3.2 mm（适配 3 mm 最小切槽刀） # 2026-12-17 v1.2.2 车间工艺优化
-S_MID_GROOVE_DIA: float = 9.0        # 槽底 Ø9.0 mm # 2026-12-17 v1.2.2 车间工艺优化
-P3_BORE_DIA: float = 16.3            # 滑移齿轮内孔外圆 Ø16.3 mm # 2026-12-17 v1.2.2 车间工艺优化
-P3_BORE_ACROSS: float = 12.3         # 滑移齿轮双扁方孔跨距 12.3 mm（> S_MID_REAR_DIA=10.0，无阻滑入） # 2026-12-17 v1.2.2 车间工艺优化
-P3_FLAT_BORE_LEN: float = 12.0       # 仅 P3 后端 12 mm 为双扁孔，前端 37 mm 为 Ø16.3 纯圆孔 # 2026-12-17 v1.2.2 车间工艺优化
+# 中间滑移轴 S_mid（金属件 M1）
+# 2026-12-17 v1.2.2 车间工艺优化（中左纯圆+中右铣扁+后端Ø10直进轴承，取消M1B/P18）
+# 2026-12-17 v1.3.1 M1与P3改单D型（轴14.00/孔14.30）免翻面易铣削
+S_MID_FLAT_DIA: float = 16.0         # 中间段外圆 Ø16.0 mm
+S_MID_SINGLE_D_H: float = 14.0       # Ø16.00 单面铣平 2.00 mm，平面到对侧圆底总高 14.00 (0/-0.05) mm
+S_MID_FLAT_ACROSS: float = S_MID_SINGLE_D_H  # 兼容别名
+S_MID_MID_X: tuple[float, float] = (24.0, 114.0)        # 中间 Ø16 总区间（中左 34 + 中右 56 = 90 mm）
+S_MID_ROUND_X: tuple[float, float] = (24.0, 58.0)       # 中左 34.0 mm 纯圆段，不铣扁
+S_MID_FLAT_X: tuple[float, float] = (58.0, 114.0)       # 中右 56.0 mm 局部单 D 段，右端开口直进刀
+S_MID_REAR_DIA: float = 10.0         # 后端恢复 Ø10 直接进后 6000-2RS 轴承，彻底取消 M1B/P18
+S_MID_GROOVE_X0S: tuple[float, float] = (1.5, 19.5)     # 两道卡簧/退刀槽左端坐标（距左端 -8.0 分别为 9.5 与 27.5 mm）
+S_MID_GROOVE_W: float = 3.2          # 槽宽 3.2 mm（适配 3 mm 最小切槽刀）
+S_MID_GROOVE_DIA: float = 9.0        # 槽底 Ø9.0 mm
+P3_BORE_DIA: float = 16.3            # 滑移齿轮内孔外圆 Ø16.3 mm
+P3_BORE_SINGLE_D_H: float = 14.3     # 单 D 孔总高 14.30 mm（平边距圆心 6.15 mm > Ø10 半径 5.00 mm，无阻滑入）
+P3_BORE_ACROSS: float = P3_BORE_SINGLE_D_H  # 兼容别名
+P3_FLAT_BORE_LEN: float = 12.0       # 仅 P3 后端 12 mm 为单 D 孔，前端 37 mm 为 Ø16.3 纯圆孔
 
 # M1B 后端过渡衬套（金属件）与 P18（3D打印备用衬套） # deprecated in v1.2.2
 M1B_X: tuple[float, float] = (116.0, 128.0)             # deprecated in v1.2.2
@@ -70,21 +74,30 @@ P18_ID: float = 8.15                                    # deprecated in v1.2.2
 P18_OD: float = 10.05                                   # deprecated in v1.2.2
 
 # 输出轴 S_out 及后端自制 12 极 9 槽三相径向磁通发电机
+# 2026-12-17 v1.3.1 老师建议：M2 取消台肩改线切割单D孔（孔8.55）+ S_out 后端二次单面铣扁（轴8.50），便于铣床单面加工
 X_GEN: float = 158.0                 # 发电机磁路轴向中心
 S_OUT_FRONT_X: float = -10.0         # 输出轴前端基准
 S_OUT_REAR_X: float = 188.0          # 输出轴后端伸出至 X=188.0（总长 198.0 mm，悬臂承载转子，无需联轴器）
 S_OUT_LEN: float = 198.0
+S_OUT_FLAT_X: tuple[float, float] = (146.0, 188.0)      # 右端 42.0 mm 单面铣扁，右端开口直进刀
+S_OUT_SINGLE_D_H: float = 8.50                          # Ø10.00 单面铣平 1.50 mm，平面到对侧圆底总高 8.50 (0/-0.05) mm
+S_OUT_FLAT_ACROSS: float = S_OUT_SINGLE_D_H             # 兼容别名
 
-# M2_rotor_yoke_flywheel（45 钢车削导磁背铁飞轮）
-M2_SHOULDER_X: tuple[float, float] = (136.0, 146.0)     # 前锁紧台肩加长至 10.0 mm，距 P5C X=132 留 4.0 mm 净空 # 2026-12-17 v1.2.2 车间工艺优化
-M2_SHOULDER_OD: float = 26.0                            # 外径 Ø26.0 mm
-M2_SETSCREW_X: float = 141.0                            # 2 × M4 顶丝孔轴向位置（距台肩前端面 5.0 mm 居中） # 2026-12-17 v1.2.2 车间工艺优化
-M2_SETSCREW_COUNT: int = 2
+# M2_rotor_yoke_flywheel（45 钢导磁背铁飞轮 — 纯圆柱 Ø56×24 + 线切割单 D 孔）
 M2_DRUM_X: tuple[float, float] = (146.0, 170.0)         # 导磁背铁鼓（长 24.0 mm）
 M2_DRUM_OD: float = 56.0                                # 外径 Ø56.0 mm (R = 28.0 mm)
 M2_DRUM_W: float = 24.0
-M2_BORE_ID: float = 10.0                                # 中心孔 Ø10.0 mm
+M2_BORE_ID: float = 10.05                               # 线切割单 D 孔圆弧直径 Ø10.05 (+0.03/0)
+M2_BORE_SINGLE_D_H: float = 8.55                        # 线切割单 D 孔平边到对侧圆底总高 8.55 (+0.03/0)
+M2_BORE_ACROSS: float = M2_BORE_SINGLE_D_H              # 兼容别名
+M2_WIRE_START_HOLE_DIA: float = 5.0                     # 先钻 Ø5.0~6.0 穿丝孔
 FLYWHEEL_DENSITY_KG_M3: float = 7850.0                  # 45 钢密度
+
+# 旧 M2 台肩与顶丝参数 # deprecated in v1.3.1
+M2_SHOULDER_X: tuple[float, float] = (136.0, 146.0)     # deprecated in v1.3.1
+M2_SHOULDER_OD: float = 26.0                            # deprecated in v1.3.1
+M2_SETSCREW_X: float = 141.0                            # deprecated in v1.3.1
+M2_SETSCREW_COUNT: int = 2                              # deprecated in v1.3.1
 
 # REF_magnets（12 块现货 20 × 10 × 5 mm 钕铁硼强磁，每 30° 一块）
 GEN_NUM_POLES: int = 12
