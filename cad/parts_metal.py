@@ -16,6 +16,14 @@ import cadquery as cq
 from cad.gears import make_double_flat_wire, make_single_d_wire
 from cad.params import (
     ACRYLIC_HOLE_DIA,
+    ACRYLIC_SIDE_H,
+    ACRYLIC_SIDE_HOLES_XZ,
+    ACRYLIC_SIDE_L,
+    ACRYLIC_THICK,
+    ACRYLIC_TOP_CORNER_XS,
+    ACRYLIC_TOP_CORNER_YS,
+    ACRYLIC_TOP_L,
+    ACRYLIC_TOP_W,
     ACRYLIC_WINDOW_L,
     ACRYLIC_WINDOW_T,
     ACRYLIC_WINDOW_W,
@@ -356,29 +364,27 @@ def build_REF_bearings() -> cq.Workplane:
 
 
 def build_REF_acrylic_lid() -> cq.Workplane:
-    """顶部透明亚克力观察窗 240 × 124 × 3 mm（240 沿 Y 方向，124 沿 X 方向）。"""
+    """顶部透明亚克力全景盖板 144 × 279 × 3 mm（X ∈ [-12, 132], Y ∈ [-159, 120], Z ∈ [155, 158]）。"""
     x_center = 0.5 * (HOUSING_X[0] + HOUSING_X[1])  # 60.0
-    y_center = 0.5 * (HOUSING_Y[0] + HOUSING_Y[1])  # -19.5
-    z_bot = HOUSING_Z[1] - ACRYLIC_WINDOW_T         # 155.0
+    y_center = -19.5  # 0.5 * (-159.0 + 120.0)
+    z_bot = HOUSING_Z[1] - ACRYLIC_THICK            # 155.0
 
     lid = (
         cq.Workplane("XY")
         .workplane(offset=z_bot)
         .center(x_center, y_center)
-        .rect(ACRYLIC_WINDOW_W, ACRYLIC_WINDOW_L)
-        .extrude(ACRYLIC_WINDOW_T)
+        .rect(ACRYLIC_TOP_W, ACRYLIC_TOP_L)
+        .extrude(ACRYLIC_THICK)
     )
-    # 4 角 Ø3.5 mm 沉头安装孔
-    dx = ACRYLIC_WINDOW_W / 2.0 - 8.0
-    dy = ACRYLIC_WINDOW_L / 2.0 - 8.0
-    for sx in (-1.0, 1.0):
-        for sy in (-1.0, 1.0):
+    # 4 角 Ø3.4 mm 固定孔 (X ∈ {-8.0, 128.0}, Y ∈ {-135.0, +96.0})
+    for hx in ACRYLIC_TOP_CORNER_XS:
+        for hy in ACRYLIC_TOP_CORNER_YS:
             hole = (
                 cq.Workplane("XY")
                 .workplane(offset=z_bot - 0.5)
-                .center(x_center + sx * dx, y_center + sy * dy)
+                .center(hx, hy)
                 .circle(ACRYLIC_HOLE_DIA / 2.0)
-                .extrude(ACRYLIC_WINDOW_T + 1.0)
+                .extrude(ACRYLIC_THICK + 1.0)
             )
             lid = lid.cut(hole)
 
@@ -391,25 +397,25 @@ def build_REF_acrylic_lid() -> cq.Workplane:
         .workplane(offset=z_bot - 0.5)
         .center(0.5 * (slot_x0 + slot_x1), Y_ROD)
         .rect((slot_x1 - slot_x0) - slot_w, slot_w)
-        .extrude(ACRYLIC_WINDOW_T + 1.0)
+        .extrude(ACRYLIC_THICK + 1.0)
     )
     slot_end1 = (
         cq.Workplane("XY")
         .workplane(offset=z_bot - 0.5)
         .center(slot_x0 + slot_r, Y_ROD)
         .circle(slot_r)
-        .extrude(ACRYLIC_WINDOW_T + 1.0)
+        .extrude(ACRYLIC_THICK + 1.0)
     )
     slot_end2 = (
         cq.Workplane("XY")
         .workplane(offset=z_bot - 0.5)
         .center(slot_x1 - slot_r, Y_ROD)
         .circle(slot_r)
-        .extrude(ACRYLIC_WINDOW_T + 1.0)
+        .extrude(ACRYLIC_THICK + 1.0)
     )
     lid = lid.cut(slot_rect).cut(slot_end1).cut(slot_end2)
 
-    # 与 P7 压条紧固螺丝完全对齐的 4 × Ø3.4 mm 过孔 (X ∈ {39.0, 103.5}, Y ∈ {-16.5, +16.5})
+    # 与 P7 压条紧固螺丝完全对齐的 4 × Ø3.4 mm 过孔 (X ∈ {41.0, 107.0}, Y ∈ {-13.0, +13.0})
     for hx in P7_HOLE_XS:
         for hy in P7_HOLE_YS:
             p7_hole = (
@@ -417,11 +423,44 @@ def build_REF_acrylic_lid() -> cq.Workplane:
                 .workplane(offset=z_bot - 0.5)
                 .center(hx, hy)
                 .circle(P7_HOLE_DIA / 2.0)
-                .extrude(ACRYLIC_WINDOW_T + 1.0)
+                .extrude(ACRYLIC_THICK + 1.0)
             )
             lid = lid.cut(p7_hole)
 
     return lid
+
+
+def _build_REF_acrylic_side(y_start: float) -> cq.Workplane:
+    """左/右侧透明亚克力全景侧板 144 × 155 × 3 mm（X ∈ [-12, 132], Z ∈ [0, 155]）。"""
+    x_center = 0.5 * (HOUSING_X[0] + HOUSING_X[1])  # 60.0
+    z_center = 0.5 * ACRYLIC_SIDE_H                  # 77.5
+    panel = (
+        cq.Workplane("XZ")
+        .workplane(offset=-y_start)
+        .center(x_center, z_center)
+        .rect(ACRYLIC_SIDE_L, ACRYLIC_SIDE_H)
+        .extrude(-ACRYLIC_THICK)
+    )
+    for hx, hz in ACRYLIC_SIDE_HOLES_XZ:
+        hole = (
+            cq.Workplane("XZ")
+            .workplane(offset=-(y_start - 0.5))
+            .center(hx, hz)
+            .circle(ACRYLIC_HOLE_DIA / 2.0)
+            .extrude(-(ACRYLIC_THICK + 1.0))
+        )
+        panel = panel.cut(hole)
+    return panel
+
+
+def build_REF_acrylic_left() -> cq.Workplane:
+    """左侧透明亚克力全景侧板 (Y ∈ [-162.0, -159.0])。"""
+    return _build_REF_acrylic_side(HOUSING_Y[0])
+
+
+def build_REF_acrylic_right() -> cq.Workplane:
+    """右侧透明亚克力全景侧板 (Y ∈ [120.0, 123.0])。"""
+    return _build_REF_acrylic_side(HOUSING_Y[1] - ACRYLIC_THICK)
 
 
 def build_REF_magnets() -> cq.Workplane:

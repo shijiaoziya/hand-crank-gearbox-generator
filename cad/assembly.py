@@ -72,7 +72,9 @@ from cad.parts_metal import (
     build_M3_shift_fork,
     build_M4_bearing_plate_front,
     build_M4_bearing_plate_rear,
+    build_REF_acrylic_left,
     build_REF_acrylic_lid,
+    build_REF_acrylic_right,
     build_REF_bearings,
     build_REF_input_shaft,
     build_REF_magnets,
@@ -85,13 +87,14 @@ from cad.parts_printed import (
     build_P2_gear_Z17_stage1,
     build_P3_triple_sliding_cluster,
     build_P4_output_gear_cluster,
-    build_P5A_housing_u_body,
+    build_P5A_housing_base,
     build_P5B_housing_front_wall,
     build_P5C_housing_rear_wall,
     build_P6A_stator_ring,
     build_P6B_electronics_console,
     build_P7_shift_gate_top_rail,
-    build_P8_shift_slider_and_lever,
+    build_P8A_shift_slider,
+    build_P8B_shift_knob,
     build_P9_crank_arm,
     build_P9_crank_handle,
     build_P10_tolerance_test_jig,
@@ -103,6 +106,7 @@ from cad.parts_printed import (
     build_P15_coil_bobbin,
     build_P16_winding_jig,
     build_P17_detent_bar,
+    build_P19_M1_groove_spacers,
     orient_for_print,
 )
 
@@ -139,6 +143,12 @@ def cleanup_legacy_outputs() -> None:
         IMG_DIR / "drawings" / "M1B_bushing.png",
         IMG_DIR / "parts" / "M1B_rear_bushing.png",
         IMG_DIR / "parts" / "P18_M1_rear_bushing.png",
+        STEP_DIR / "P5A_housing_u_body.step",
+        STL_DIR / "P5A_housing_u_body.stl",
+        IMG_DIR / "parts" / "P5A_housing_u_body.png",
+        STEP_DIR / "P8_shift_slider_and_lever.step",
+        STL_DIR / "P8_shift_slider_and_lever.stl",
+        IMG_DIR / "parts" / "P8_shift_slider_and_lever.png",
     ]
     for p in legacy_files:
         if p.exists():
@@ -162,6 +172,8 @@ def export_all_step_and_stl() -> dict[str, cq.Workplane]:
         "REF_shift_rod": build_REF_shift_rod(),
         "REF_bearings": build_REF_bearings(),
         "REF_acrylic_lid": build_REF_acrylic_lid(),
+        "REF_acrylic_left": build_REF_acrylic_left(),
+        "REF_acrylic_right": build_REF_acrylic_right(),
         "REF_magnets": build_REF_magnets(),
         "REF_stator_cores": build_REF_stator_cores(),
     }
@@ -170,13 +182,14 @@ def export_all_step_and_stl() -> dict[str, cq.Workplane]:
         "P2_gear_Z17_stage1": build_P2_gear_Z17_stage1(),
         "P3_triple_sliding_cluster": build_P3_triple_sliding_cluster(0.0),
         "P4_output_gear_cluster": build_P4_output_gear_cluster(),
-        "P5A_housing_u_body": build_P5A_housing_u_body(),
+        "P5A_housing_base": build_P5A_housing_base(),
         "P5B_housing_front_wall": build_P5B_housing_front_wall(),
         "P5C_housing_rear_wall": build_P5C_housing_rear_wall(),
         "P6A_stator_ring": build_P6A_stator_ring(),
         "P6B_electronics_console": build_P6B_electronics_console(),
         "P7_shift_gate_top_rail": build_P7_shift_gate_top_rail(),
-        "P8_shift_slider_and_lever": build_P8_shift_slider_and_lever(0.0),
+        "P8A_shift_slider": build_P8A_shift_slider(0.0),
+        "P8B_shift_knob": build_P8B_shift_knob(0.0),
         "P9_crank_arm": build_P9_crank_arm(),
         "P9_crank_handle": build_P9_crank_handle(),
         "P10_tolerance_test_jig": build_P10_tolerance_test_jig(),
@@ -188,6 +201,7 @@ def export_all_step_and_stl() -> dict[str, cq.Workplane]:
         "P15_coil_bobbin": build_P15_coil_bobbin(),
         "P16_winding_jig": build_P16_winding_jig(),
         "P17_detent_bar": build_P17_detent_bar(),
+        "P19_M1_groove_spacers": build_P19_M1_groove_spacers(),
     }
 
     all_parts: dict[str, cq.Workplane] = {}
@@ -210,8 +224,10 @@ def export_all_step_and_stl() -> dict[str, cq.Workplane]:
         if name in ("P10_tolerance_test_jig", "P15_coil_bobbin", "P16_winding_jig"):
             continue
         col = color_map.get(name[0], cq.Color(0.5, 0.5, 0.5, 1.0))
-        if name in ("P5A_housing_u_body", "P5B_housing_front_wall", "P5C_housing_rear_wall"):
+        if name in ("P5A_housing_base", "P5B_housing_front_wall", "P5C_housing_rear_wall"):
             col = cq.Color(0.22, 0.25, 0.28, 0.85)
+        elif name in ("REF_acrylic_lid", "REF_acrylic_left", "REF_acrylic_right"):
+            col = cq.Color(0.70, 0.88, 0.96, 0.35)
         elif name in ("P6A_stator_ring", "P6B_electronics_console"):
             col = cq.Color(0.16, 0.44, 0.72, 0.85)
         elif name in ("P1_gear_Z64_input", "P3_triple_sliding_cluster"):

@@ -56,13 +56,14 @@ PRINTED_PARTS: list[tuple[str, str, int, np.ndarray]] = [
     ("P2_gear_Z17_stage1", "一级从动小齿轮 (17T)", 1, C_GEAR),
     ("P3_triple_sliding_cluster", "二级三联滑移齿轮 (35/46/53T · 后端单D孔)", 1, C_GEAR),
     ("P4_output_gear_cluster", "输出轴三联齿轮 (35/24/17T)", 1, C_GEAR),
-    ("P5A_housing_u_body", "主箱体 U 形主体 (10mm加厚侧壁)", 1, C_HOUSING),
-    ("P5B_housing_front_wall", "主箱体前壁板 (平放免支撑)", 1, C_HOUSING),
-    ("P5C_housing_rear_wall", "主箱体后壁板 (平放免支撑)", 1, C_HOUSING),
-    ("P6A_stator_ring", "发电机定子外环 (9槽独立件)", 1, C_GEN),
-    ("P6B_electronics_console", "独立电控数显盒 (免支撑)", 1, C_GEN),
+    ("P5A_housing_base", "主箱体 8mm 镂空平底板 (0支撑)", 1, C_HOUSING),
+    ("P5B_housing_front_wall", "主箱体前壁板 (平放0支撑)", 1, C_HOUSING),
+    ("P5C_housing_rear_wall", "主箱体后壁板 (平放0支撑)", 1, C_HOUSING),
+    ("P6A_stator_ring", "发电机定子外环 (9槽独立件·0支撑)", 1, C_GEN),
+    ("P6B_electronics_console", "加大电控数显盒 (平放5×7洞洞板)", 1, C_GEN),
     ("P7_shift_gate_top_rail", "顶部换挡导槽压条 (1/2/3/N)", 1, C_MECH),
-    ("P8_shift_slider_and_lever", "导杆滑块与球头拨杆", 1, C_MECH),
+    ("P8A_shift_slider", "导杆滑块与Ø6光杆顶杆", 1, C_MECH),
+    ("P8B_shift_knob", "独立免支撑快拆球头 (M3×12)", 1, C_MECH),
     ("P9_crank_arm", "手摇曲柄臂 (R=110 mm)", 1, C_MECH),
     ("P9_crank_handle", "手摇自由旋转握把", 1, C_MECH),
     ("P10_tolerance_test_jig", "10分钟公差校准卡", 1, C_MECH),
@@ -74,6 +75,7 @@ PRINTED_PARTS: list[tuple[str, str, int, np.ndarray]] = [
     ("P15_coil_bobbin", "工字绕线骨架 (9槽专用)", 9, C_GEN),
     ("P16_winding_jig", "手电钻快速绕线工装", 1, C_MECH),
     ("P17_detent_bar", "4挡钢珠定位条 (1/2/3/N)", 1, C_MECH),
+    ("P19_M1_groove_spacers", "M1 退刀槽双垫圈 (Ø10.2/16×2)", 1, C_MECH),
 ]
 
 # 5 个金属加工件元数据：(名称, 中文名, 需求说明, 构建函数, 金属色RGB)

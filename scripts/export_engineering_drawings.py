@@ -35,6 +35,14 @@ from cad.params import (
     A1,
     A2,
     ACRYLIC_HOLE_DIA,
+    ACRYLIC_SIDE_H,
+    ACRYLIC_SIDE_HOLES_XZ,
+    ACRYLIC_SIDE_L,
+    ACRYLIC_THICK,
+    ACRYLIC_TOP_CORNER_XS,
+    ACRYLIC_TOP_CORNER_YS,
+    ACRYLIC_TOP_L,
+    ACRYLIC_TOP_W,
     ACRYLIC_WINDOW_L,
     ACRYLIC_WINDOW_T,
     ACRYLIC_WINDOW_W,
@@ -51,6 +59,7 @@ from cad.params import (
     M2_DRUM_W,
     M2_DRUM_X,
     M2_WIRE_START_HOLE_DIA,
+    P5_PRINT_Y,
     P7_HOLE_DIA,
     P7_HOLE_XS,
     P7_HOLE_YS,
@@ -1004,100 +1013,166 @@ def draw_M4_bearing_plates() -> tuple[Path, Path, Path]:
 
 
 def draw_REF_acrylic_lid() -> tuple[Path, Path, Path]:
-    L = ACRYLIC_WINDOW_L   # 240.0 (水平)
-    W = ACRYLIC_WINDOW_W   # 124.0 (竖直)
-    T = ACRYLIC_WINDOW_T   # 3.0
+    L = ACRYLIC_TOP_L      # 279.0 (Y向)
+    W = ACRYLIC_TOP_W      # 144.0 (X向)
+    SL = ACRYLIC_SIDE_L    # 144.0 (X向)
+    SH = ACRYLIC_SIDE_H    # 155.0 (Z向)
+    T = ACRYLIC_THICK      # 3.0
+    sc = 0.5               # A3 横向一页排布全部 3 块亚克力板 (1:2 比例，1:1 激光切割见 LASER_acrylic_3panels.dxf)
 
-    # 由 cad.params 精确反算板内局部坐标 (u ∈ [0, 240] 对应 Y, v ∈ [0, 124] 对应 X)
-    x_center = 0.5 * (HOUSING_X[0] + HOUSING_X[1])  # 60.0
-    y_center = 0.5 * (HOUSING_Y[0] + HOUSING_Y[1])  # -19.5
-    u_origin = y_center - L / 2.0                   # -139.5
-    v_origin = x_center - W / 2.0                   # -2.0
+    u_origin = P5_PRINT_Y[0]   # -159.0
+    v_origin = HOUSING_X[0]    # -12.0
 
-    # 四角 Ø3.5 沉头孔边距 8.0
-    corner_margin = 8.0
+    # 顶盖四角 Ø3.4 固定孔
+    u_corners = [y - u_origin for y in ACRYLIC_TOP_CORNER_YS]  # [24.0, 255.0]
+    v_corners = [x - v_origin for x in ACRYLIC_TOP_CORNER_XS]  # [4.0, 140.0]
+
     # 换挡长腰槽 (X ∈ [52.5, 98.5], Y = 0.0, 宽 8.0)
     slot_x0, slot_x1 = 52.5, 98.5
     slot_w = 8.0
     slot_r = slot_w / 2.0
     slot_len = slot_x1 - slot_x0                  # 46.0
-    u_slot = Y_ROD - u_origin                       # 139.5
-    v_slot0 = slot_x0 - v_origin                    # 54.5
-    v_slot1 = slot_x1 - v_origin                    # 100.5
+    u_slot = Y_ROD - u_origin                       # 159.0
+    v_slot0 = slot_x0 - v_origin                    # 64.5
+    v_slot1 = slot_x1 - v_origin                    # 110.5
 
     # P7 过孔 (4×Ø3.4)
-    u_p7 = [y - u_origin for y in P7_HOLE_YS]       # [126.5, 152.5]
-    v_p7 = [x - v_origin for x in P7_HOLE_XS]       # [43.0, 109.0]
+    u_p7 = [y - u_origin for y in P7_HOLE_YS]       # [146.0, 172.0]
+    v_p7 = [x - v_origin for x in P7_HOLE_XS]       # [53.0, 119.0]
 
     meta = SheetMeta(
         code="HCG-REF-06",
-        name="REF 透明亚克力顶盖",
-        material="PMMA 透明亚克力板",
-        qty="1 件",
-        scale_str="1:1",
-        paper="A4",
+        name="REF 三面透明亚克力全景板 (顶盖×1 + 侧板×2)",
+        material="PMMA 透明亚克力板 (t=3.0)",
+        qty="共 3 件 (1顶+2侧)",
+        scale_str="1:2 (A3)",
+        paper="A3",
         dxf_name="REF_acrylic_lid.dxf",
         pdf_name="REF_透明亚克力顶盖.pdf",
         png_name="REF_acrylic_lid.png",
         tech_notes=[
-            f"外形 {L:.1f}×{W:.1f}×{T:.1f} mm，激光切割成型，撕保护膜前核对孔位。",
-            f"四角 4×Ø{ACRYLIC_HOLE_DIA:.1f} 沉头孔距板边 {corner_margin:.1f} mm。",
-            f"换挡长腰槽 {slot_len:.1f}×{slot_w:.1f} (两端 R{slot_r:.1f})，中心距左板缘 {u_slot:.1f} mm。",
-            f"4×Ø{P7_HOLE_DIA:.1f} P7 过孔距左板缘 {u_p7[0]:.1f}/{u_p7[1]:.1f}，距下板缘 {v_p7[0]:.1f}/{v_p7[1]:.1f} mm。",
+            f"顶盖 ×1：{L:.1f}×{W:.1f}×{T:.1f} mm；左/右侧板 ×2：{SL:.1f}×{SH:.1f}×{T:.1f} mm（左右对称通用）。",
+            f"顶盖 4 角 4×Ø{ACRYLIC_HOLE_DIA:.1f} + P7 压条 4×Ø{P7_HOLE_DIA:.1f} + 换挡长腰槽 {slot_len:.1f}×{slot_w:.1f} (两端 R{slot_r:.1f})。",
+            f"每块侧板 6×Ø{ACRYLIC_HOLE_DIA:.1f} M3 固定孔（含底边 X=42/102, Z=4 与前后边 X=4/140, Z=40/120）。",
+            "1:1 纯轮廓激光切割排料 DXF 已同步导出至 output/dxf/LASER_acrylic_3panels.dxf。",
         ],
     )
     sh = DualSheet(meta)
 
-    # 俯视图 (左下角 (42.0, 62.0))
-    x0, y0 = 42.0, 62.0
-    sh.rect(x0, y0, L, W)
+    # 1. 顶盖 ×1 (左下角 (48.0, 175.0))
+    x0, y0 = 48.0, 175.0
+    Ls, Ws = L * sc, W * sc
+    sh.rect(x0, y0, Ls, Ws)
 
-    # 四角 Ø3.5 沉头孔
-    for cu in (corner_margin, L - corner_margin):
-        for cv in (corner_margin, W - corner_margin):
-            sh.circle((x0 + cu, y0 + cv), ACRYLIC_HOLE_DIA / 2.0)
-            sh.center_cross(x0 + cu, y0 + cv, ACRYLIC_HOLE_DIA / 2.0, ext=2.0)
+    for cu in u_corners:
+        for cv in v_corners:
+            sh.circle((x0 + cu * sc, y0 + cv * sc), (ACRYLIC_HOLE_DIA / 2.0) * sc)
+            sh.center_cross(x0 + cu * sc, y0 + cv * sc, (ACRYLIC_HOLE_DIA / 2.0) * sc, ext=1.5)
 
-    # 换挡长腰槽 (竖向 46×8, 两端 R4.0)
-    sx = x0 + u_slot
-    vy_c1 = y0 + v_slot0 + slot_r
-    vy_c2 = y0 + v_slot1 - slot_r
-    sh.arc((sx, vy_c1), slot_r, 180.0, 360.0)
-    sh.arc((sx, vy_c2), slot_r, 0.0, 180.0)
-    sh.line((sx - slot_r, vy_c1), (sx - slot_r, vy_c2))
-    sh.line((sx + slot_r, vy_c1), (sx + slot_r, vy_c2))
-    sh.line((sx, y0 + v_slot0 - 4.0), (sx, y0 + v_slot1 + 4.0), layer="03_CENTER")
+    sx = x0 + u_slot * sc
+    vy_c1 = y0 + (v_slot0 + slot_r) * sc
+    vy_c2 = y0 + (v_slot1 - slot_r) * sc
+    sr_s = slot_r * sc
+    sh.arc((sx, vy_c1), sr_s, 180.0, 360.0)
+    sh.arc((sx, vy_c2), sr_s, 0.0, 180.0)
+    sh.line((sx - sr_s, vy_c1), (sx - sr_s, vy_c2))
+    sh.line((sx + sr_s, vy_c1), (sx + sr_s, vy_c2))
+    sh.line((sx, y0 + (v_slot0 - 4.0) * sc), (sx, y0 + (v_slot1 + 4.0) * sc), layer="03_CENTER")
 
-    # 4×Ø3.4 P7 过孔
     for pu in u_p7:
         for pv in v_p7:
-            sh.circle((x0 + pu, y0 + pv), P7_HOLE_DIA / 2.0)
-            sh.center_cross(x0 + pu, y0 + pv, P7_HOLE_DIA / 2.0, ext=2.0)
+            sh.circle((x0 + pu * sc, y0 + pv * sc), (P7_HOLE_DIA / 2.0) * sc)
+            sh.center_cross(x0 + pu * sc, y0 + pv * sc, (P7_HOLE_DIA / 2.0) * sc, ext=1.5)
 
-    sh.text(f"俯视图 (1:1, 厚度 t={T:.1f} mm)", (x0 + L / 2.0, y0 + W + 11.0), height=3.2, ha="center", va="bottom", weight="bold")
+    sh.text(f"顶盖 ×1 ({L:.0f}×{W:.0f}×{T:.0f} mm)", (x0 + Ls / 2.0, y0 + Ws + 16.0), height=3.4, ha="center", va="bottom", weight="bold")
+    sh.dim_linear((x0, y0 + Ws), (x0 + Ls, y0 + Ws), (x0, y0 + Ws + 8.0), text=f"{L:.2f}", scale=sc)
+    sh.dim_linear((x0, y0), (x0, y0 + Ws), (x0 - 10.0, y0), angle=90.0, text=f"{W:.2f}", scale=sc)
+    sh.dim_linear((x0, y0), (x0 + u_corners[0] * sc, y0), (x0, y0 - 8.0), text=f"{u_corners[0]:.1f}", scale=sc)
+    sh.dim_linear((x0, y0), (x0 + u_p7[0] * sc, y0), (x0, y0 - 16.0), text=f"{u_p7[0]:.1f}", scale=sc)
+    sh.dim_linear((x0, y0), (sx, y0), (x0, y0 - 24.0), text=f"槽 {u_slot:.1f}", scale=sc)
+    sh.dim_linear((x0, y0), (x0 + u_corners[1] * sc, y0), (x0, y0 - 32.0), text=f"{u_corners[1]:.1f}", scale=sc)
+    sh.dim_linear((x0 + Ls, y0 + v_slot0 * sc), (x0 + Ls, y0 + v_slot1 * sc), (x0 + Ls + 10.0, y0), angle=90.0, text=f"槽长 {slot_len:.1f}", scale=sc)
+    sh.callout((sx - sr_s, 0.5 * (vy_c1 + vy_c2)), (sx - 24.0, 0.5 * (vy_c1 + vy_c2)), f"腰槽 {slot_len:.0f}×{slot_w:.0f}", ha="right")
+    sh.callout((x0 + u_corners[0] * sc, y0 + v_corners[1] * sc), (x0 + 18.0, y0 + Ws - 14.0), f"4×Ø{ACRYLIC_HOLE_DIA:.1f}", ha="left")
+    sh.callout((x0 + u_p7[0] * sc, y0 + v_p7[1] * sc), (x0 + u_p7[0] * sc - 14.0, y0 + v_p7[1] * sc - 10.0), f"4×Ø{P7_HOLE_DIA:.1f} P7孔", ha="right")
 
-    # 总体外廓尺寸
-    sh.dim_linear((x0, y0 + W), (x0 + L, y0 + W), (x0, y0 + W + 6.0), text=f"{L:.2f}")
-    sh.dim_linear((x0, y0), (x0, y0 + W), (x0 - 8.0, y0), angle=90.0, text=f"{W:.2f}")
+    # 2. 左侧板 ×1 & 右侧板 ×1 (144 × 155 × 3 mm)
+    SLs, SHs = SL * sc, SH * sc
+    for idx_s, (xs0, title_s) in enumerate([(225.0, f"左侧板 ×1 ({SL:.0f}×{SH:.0f}×{T:.0f})"), (324.0, f"右侧板 ×1 ({SL:.0f}×{SH:.0f}×{T:.0f})")]):
+        ys0 = 172.0
+        sh.rect(xs0, ys0, SLs, SHs)
+        for hx_glb, hz_glb in ACRYLIC_SIDE_HOLES_XZ:
+            su = (hx_glb - v_origin) * sc
+            sv = hz_glb * sc
+            sh.circle((xs0 + su, ys0 + sv), (ACRYLIC_HOLE_DIA / 2.0) * sc)
+            sh.center_cross(xs0 + su, ys0 + sv, (ACRYLIC_HOLE_DIA / 2.0) * sc, ext=1.5)
 
-    # 距左板缘绝对坐标 (X 方向)
-    sh.dim_linear((x0, y0), (x0 + corner_margin, y0), (x0, y0 - 7.0), text=f"{corner_margin:.1f}")
-    sh.dim_linear((x0, y0), (x0 + u_p7[0], y0), (x0, y0 - 11.0), text=f"{u_p7[0]:.1f}")
-    sh.dim_linear((x0, y0), (x0 + u_p7[1], y0), (x0, y0 - 18.0), text=f"{u_p7[1]:.1f}")
-    sh.dim_linear((x0, y0 + v_slot0), (sx, y0 + v_slot0), (x0, y0 + 28.0), text=f"槽中心 {u_slot:.1f}")
+        sh.text(title_s, (xs0 + SLs / 2.0, ys0 + SHs + 16.0), height=3.4, ha="center", va="bottom", weight="bold")
+        sh.dim_linear((xs0, ys0 + SHs), (xs0 + SLs, ys0 + SHs), (xs0, ys0 + SHs + 8.0), text=f"{SL:.2f}", scale=sc)
+        if idx_s == 0:
+            sh.dim_linear((xs0, ys0), (xs0, ys0 + SHs), (xs0 - 9.0, ys0), angle=90.0, text=f"{SH:.2f}", scale=sc)
+            sh.dim_linear((xs0, ys0), (xs0 + 42.0 * sc, ys0), (xs0, ys0 - 8.0), text="42.0", scale=sc)
+            sh.dim_linear((xs0, ys0), (xs0 + 102.0 * sc, ys0), (xs0, ys0 - 16.0), text="102.0", scale=sc)
+            sh.dim_linear((xs0, ys0), (xs0 + 140.0 * sc, ys0), (xs0, ys0 - 24.0), text="140.0", scale=sc)
+        else:
+            sh.dim_linear((xs0 + SLs, ys0), (xs0 + SLs, ys0 + 40.0 * sc), (xs0 + SLs + 8.0, ys0), angle=90.0, text="40.0", scale=sc)
+            sh.dim_linear((xs0 + SLs, ys0), (xs0 + SLs, ys0 + 120.0 * sc), (xs0 + SLs + 16.0, ys0), angle=90.0, text="120.0", scale=sc)
+            sh.callout((xs0 + 42.0 * sc, ys0 + 4.0 * sc), (xs0 + 16.0, ys0 - 14.0), f"6×Ø{ACRYLIC_HOLE_DIA:.1f} 过孔", ha="left")
 
-    # 距下板缘 / 上板缘绝对坐标 (Y 方向)
-    sh.dim_linear((x0 + u_p7[1], y0), (x0 + u_p7[1], y0 + v_p7[0]), (x0 + u_p7[1] + 16.0, y0), angle=90.0, text=f"{v_p7[0]:.1f}")
-    sh.dim_linear((sx + slot_r, y0), (sx + slot_r, y0 + v_slot0), (sx + 40.0, y0), angle=90.0, text=f"{v_slot0:.1f}")
-    sh.dim_linear((sx + slot_r, y0 + v_slot0), (sx + slot_r, y0 + v_slot1), (sx + 40.0, y0), angle=90.0, text=f"{slot_len:.1f}")
-    sh.dim_linear((sx + slot_r, y0 + v_slot1), (sx + slot_r, y0 + W), (sx + 40.0, y0), angle=90.0, text=f"{W - v_slot1:.1f}", text_offset=(0.0, 2.5))
-    sh.dim_linear((x0 + u_p7[1], y0), (x0 + u_p7[1], y0 + v_p7[1]), (x0 + u_p7[1] + 44.0, y0), angle=90.0, text=f"{v_p7[1]:.1f}")
-
-    # 孔径与槽宽标注
-    sh.callout((x0 + corner_margin + 1.5, y0 + W - corner_margin - 1.5), (x0 + 24.0, y0 + W - 18.0), f"4×Ø{ACRYLIC_HOLE_DIA:.1f} 沉头孔 (边距{corner_margin:.0f})", ha="left")
-    sh.callout((sx - slot_r, 0.5 * (vy_c1 + vy_c2)), (sx - 46.0, 0.5 * (vy_c1 + vy_c2)), f"腰槽 {slot_len:.0f}×{slot_w:.0f} (两端R{slot_r:.0f})", ha="right")
-    sh.callout((x0 + u_p7[0] - 1.7, y0 + v_p7[1] + 1.7), (x0 + u_p7[0] - 18.0, y0 + v_p7[1] + 8.0), f"4×Ø{P7_HOLE_DIA:.1f} P7过孔", ha="right")
     return sh.save()
+
+
+def export_laser_acrylic_3panels_dxf() -> Path:
+    """导出 1:1 纯激光切割封闭轮廓 DXF (仅含 01_OUTLINE 层：顶盖×1 + 左右侧板×2，无图框无标注)。"""
+    doc = ezdxf.new("R2010", setup=True)
+    doc.units = units.MM
+    if "01_OUTLINE" not in doc.layers:
+        doc.layers.add("01_OUTLINE", dxfattribs={"color": 7, "lineweight": 50})
+    msp = doc.modelspace()
+
+    L = ACRYLIC_TOP_L      # 279.0
+    W = ACRYLIC_TOP_W      # 144.0
+    SL = ACRYLIC_SIDE_L    # 144.0
+    SH = ACRYLIC_SIDE_H    # 155.0
+    r_hole = ACRYLIC_HOLE_DIA / 2.0
+    r_p7 = P7_HOLE_DIA / 2.0
+    u_origin = P5_PRINT_Y[0]
+    v_origin = HOUSING_X[0]
+
+    # 1. 顶盖 ×1 (左下角 (0, 0), 279 × 144)
+    msp.add_lwpolyline([(0.0, 0.0), (L, 0.0), (L, W), (0.0, W)], close=True, dxfattribs={"layer": "01_OUTLINE"})
+    for cy in ACRYLIC_TOP_CORNER_YS:
+        for cx in ACRYLIC_TOP_CORNER_XS:
+            msp.add_circle((cy - u_origin, cx - v_origin), r_hole, dxfattribs={"layer": "01_OUTLINE"})
+    for py in P7_HOLE_YS:
+        for px in P7_HOLE_XS:
+            msp.add_circle((py - u_origin, px - v_origin), r_p7, dxfattribs={"layer": "01_OUTLINE"})
+    # 换挡长腰槽封闭轮廓 (46 × 8 mm，两端 R4.0 半圆弧 bulge=1.0)
+    u_slot = Y_ROD - u_origin
+    v_s0 = 52.5 - v_origin
+    v_s1 = 98.5 - v_origin
+    sr = 4.0
+    slot_pts = [
+        (u_slot - sr, v_s0 + sr, 0.0, 0.0, 1.0),
+        (u_slot + sr, v_s0 + sr, 0.0, 0.0, 0.0),
+        (u_slot + sr, v_s1 - sr, 0.0, 0.0, 1.0),
+        (u_slot - sr, v_s1 - sr, 0.0, 0.0, 0.0),
+    ]
+    msp.add_lwpolyline(slot_pts, format="xyseb", close=True, dxfattribs={"layer": "01_OUTLINE"})
+
+    # 2. 左右侧板 ×2 (各 144 × 155 mm)
+    for ox, oy in ((0.0, W + 16.0), (SL + 16.0, W + 16.0)):
+        msp.add_lwpolyline(
+            [(ox, oy), (ox + SL, oy), (ox + SL, oy + SH), (ox, oy + SH)],
+            close=True,
+            dxfattribs={"layer": "01_OUTLINE"},
+        )
+        for hx_glb, hz_glb in ACRYLIC_SIDE_HOLES_XZ:
+            msp.add_circle((ox + (hx_glb - v_origin), oy + hz_glb), r_hole, dxfattribs={"layer": "01_OUTLINE"})
+
+    out_path = DXF_DIR / "LASER_acrylic_3panels.dxf"
+    doc.saveas(str(out_path))
+    return out_path
 
 
 def draw_S_out_shaft() -> tuple[Path, Path, Path]:
@@ -1184,7 +1259,7 @@ def draw_S_out_shaft() -> tuple[Path, Path, Path]:
 
 
 def export_all_drawings() -> list[tuple[Path, Path, Path]]:
-    """导出全部 6 份国标工程图 (DXF + PDF + 200 DPI PNG)。"""
+    """导出全部 6 份国标工程图 (DXF + PDF + 200 DPI PNG) 及 1:1 亚克力激光切割 DXF。"""
     builders = [
         draw_M1_shaft,
         draw_M2_flywheel,
@@ -1196,6 +1271,7 @@ def export_all_drawings() -> list[tuple[Path, Path, Path]]:
     results = []
     for fn in builders:
         results.append(fn())
+    export_laser_acrylic_3panels_dxf()
     return results
 
 
@@ -1244,7 +1320,8 @@ if __name__ == "__main__":
         print(f"  - {dxf_p.name} ({dxf_p.stat().st_size} B) | {pdf_p.name} ({pdf_p.stat().st_size} B) | {png_p.name} ({png_p.stat().st_size} B)")
 
     print("[drawings] Running ezdxf.audit() & arc-orientation assertions...")
-    for r in audit_all_dxf([o[0] for o in outputs]):
+    dxf_list = [o[0] for o in outputs] + [DXF_DIR / "LASER_acrylic_3panels.dxf"]
+    for r in audit_all_dxf(dxf_list):
         print(f"  - {r['file']}: errors={r['errors']}, fixes={r['fixes']}, dims={r['dims']}, std_font={r['std_font']}, zh_font={r['zh_font']}, {r['arc_note']}")
     sys.stdout.flush()
     os._exit(0)
