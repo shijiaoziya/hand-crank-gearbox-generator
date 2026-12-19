@@ -45,18 +45,6 @@ def _draw_inductor_coil(ax, x0, y0, width=1.1, loops=4, color="#C0392B", lw=2.0)
     ax.plot(xs, ys, color=color, lw=lw, zorder=4)
 
 
-def _draw_diode(ax, x, y, up=True, color="#222222", lw=1.8, scale=0.16):
-    """绘制竖直方向二极管（默认阴极朝上）。"""
-    if up:
-        tri = np.array([[x - scale, y - scale], [x + scale, y - scale], [x, y + scale]])
-        ax.add_patch(patches.Polygon(tri, closed=True, facecolor="#2C3E50", edgecolor=color, lw=lw, zorder=5))
-        ax.plot([x - scale, x + scale], [y + scale, y + scale], color=color, lw=lw + 0.6, zorder=5)
-    else:
-        tri = np.array([[x - scale, y + scale], [x + scale, y + scale], [x, y - scale]])
-        ax.add_patch(patches.Polygon(tri, closed=True, facecolor="#2C3E50", edgecolor=color, lw=lw, zorder=5))
-        ax.plot([x - scale, x + scale], [y - scale, y - scale], color=color, lw=lw + 0.6, zorder=5)
-
-
 def render_stator_winding_guide():
     fig = plt.figure(figsize=(18, 12), dpi=200, facecolor="white")
     fig.suptitle(
@@ -195,107 +183,101 @@ def render_stator_winding_guide():
     )
 
     # =========================================================================
-    # 视角 2（右上）：星形（Y接）原理图 + 120°矢量图 + 1N5822全桥整流简图
+    # 视角 2（右上）：星形（Y接）拓扑 + 120°矢量图 + 相/线电压标注
     # =========================================================================
     ax2.set_xlim(0, 12.2)
     ax2.set_ylim(0, 8.4)
     ax2.axis("off")
-    ax2.set_title("视角 2：星形 (Y接) 原理图 + 120° 矢量图 + 1N5822 全桥整流", fontsize=13, fontweight="bold", pad=10, color="#1A252F")
+    ax2.set_title("视角 2：星形 (Y接) 拓扑、120° 矢量图与相/线电压标注", fontsize=13, fontweight="bold", pad=10, color="#1A252F")
 
     # 2A. 左侧：三相 0° / -120° / -240° 矢量图
-    vx0, vy0 = 1.65, 5.85
-    vr = 1.20
+    vx0, vy0 = 2.05, 5.75
+    vr = 1.35
     ax2.add_patch(Circle((vx0, vy0), vr, facecolor="#FAFAFA", edgecolor="#BDC3C7", lw=1.2, ls="--", zorder=1))
-    ax2.text(vx0, vy0 + 1.62, "三相电动势矢量图", fontsize=9.8, fontweight="bold", ha="center", color="#1A252F")
+    ax2.text(vx0, vy0 + 1.78, "三相电动势 120° 矢量图", fontsize=10.2, fontweight="bold", ha="center", color="#1A252F")
 
     vecs = [
-        (0, "E_A (0°)", PHASE_COLORS["A"]["fg"], (0.58, 0.14)),
-        (-120, "E_B (-120°)", PHASE_COLORS["B"]["fg"], (-0.15, -0.35)),
-        (-240, "E_C (-240°)", PHASE_COLORS["C"]["fg"], (-0.15, 0.35)),
+        (0, "E_A (0°)", PHASE_COLORS["A"]["fg"], (0.65, 0.16)),
+        (-120, "E_B (-120°)", PHASE_COLORS["B"]["fg"], (-0.22, -0.38)),
+        (-240, "E_C (-240°)", PHASE_COLORS["C"]["fg"], (-0.22, 0.38)),
     ]
     for deg, lbl, col, (dx, dy) in vecs:
         rad = math.radians(deg)
         ex, ey = vx0 + vr * math.cos(rad), vy0 + vr * math.sin(rad)
         ax2.annotate(
             "", xy=(ex, ey), xytext=(vx0, vy0),
-            arrowprops=dict(arrowstyle="-|>", color=col, lw=2.3, mutation_scale=12),
+            arrowprops=dict(arrowstyle="-|>", color=col, lw=2.5, mutation_scale=13),
             zorder=5
         )
-        ax2.text(ex + dx, ey + dy, lbl, fontsize=8.4, fontweight="bold", color=col, ha="center", va="center")
-    ax2.text(vx0, vy0 - 1.72, "每相差 120° 电角度\n线电压 = √3 × 相电压", fontsize=8.2, color="#333333", ha="center", va="top")
+        ax2.text(ex + dx, ey + dy, lbl, fontsize=8.8, fontweight="bold", color=col, ha="center", va="center")
 
-    # 2B. 左下小框：星形绕法说明
+    # 120° 夹角弧线示意
+    arc_ang = np.linspace(math.radians(-120), 0, 40)
+    ax2.plot(vx0 + 0.45 * np.cos(arc_ang), vy0 + 0.45 * np.sin(arc_ang), color="#7F8C8D", lw=1.2, ls=":")
+    ax2.text(vx0 + 0.52, vy0 - 0.35, "120°", fontsize=7.8, fontweight="bold", color="#555555")
+
+    ax2.text(vx0, vy0 - 1.88, "相电压 U_ph = E_A = E_B = E_C\n线电压 U_L = √3 × U_ph ≈ 1.732 U_ph",
+             fontsize=8.6, fontweight="bold", color="#1A252F", ha="center", va="top")
+
+    # 2B. 左下小框：星形绕法与电阻参数说明
     ax2.text(
-        1.65, 1.80,
-        "绕组与接线规格：\n• 9槽全部顺时针 200匝\n• 每相3槽同相串联\n• 线端 1头/2头/3头 → 整流桥\n• 尾端 7尾+8尾+9尾 → 悬空 N",
-        fontsize=8.2, color="#1A252F", ha="center", va="center",
-        bbox=dict(boxstyle="round,pad=0.38", facecolor="#EBF5FB", edgecolor="#5DADE2", lw=1.2)
+        2.05, 1.55,
+        "绕组与电气规格：\n• 9 槽全部顺时针 200 匝\n• 每相 3 槽串联 (200匝×3 / 4.5Ω)\n• 线端 1头/2头/3头 → 三相输出\n• 尾端 7尾+8尾+9尾 → 悬空 N",
+        fontsize=8.5, color="#1A252F", ha="center", va="center",
+        bbox=dict(boxstyle="round,pad=0.40", facecolor="#EBF5FB", edgecolor="#5DADE2", lw=1.3)
     )
 
-    # 2C. 右侧：Y 接三条支路 + 6 颗 1N5822 全桥 + 1000uF 25V + DC-DC 12V
-    nx, ny = 4.05, 4.30
-    ax2.plot(nx, ny, "o", color="#F39C12", markeredgecolor="#111111", markeredgewidth=1.8, markersize=10, zorder=8)
-    ax2.text(nx - 0.12, ny - 0.45, "N\n(悬空)", fontsize=8.4, fontweight="bold", color="#7D3C98", ha="center", va="top")
+    # 2C. 右侧：Y 接三相拓扑与线电压/相电压标注
+    nx, ny = 5.15, 5.15
+    ax2.plot(nx, ny, "o", color="#F39C12", markeredgecolor="#111111", markeredgewidth=1.8, markersize=11, zorder=8)
+    ax2.text(nx - 0.25, ny, "中性点 N\n(悬空不接地)", fontsize=8.5, fontweight="bold", color="#7D3C98", ha="right", va="center")
 
-    branch_y = {"A": 6.35, "B": 4.30, "C": 2.25}
+    branch_y = {"A": 7.05, "B": 5.15, "C": 3.25}
     branch_labels = {
-        "A": "L1 + L4 + L7  (1头出→A)",
-        "B": "L2 + L5 + L8  (2头出→B)",
-        "C": "L3 + L6 + L9  (3头出→C)",
+        "A": "A相: 槽1+4+7 (200匝×3 / 4.5Ω)",
+        "B": "B相: 槽2+5+8 (200匝×3 / 4.5Ω)",
+        "C": "C相: 槽3+6+9 (200匝×3 / 4.5Ω)",
     }
-    bridge_x = {"A": 7.05, "B": 7.85, "C": 8.65}
+    term_labels = {"A": "1头 (A)", "B": "2头 (B)", "C": "3头 (C)"}
+    x_coil_s, x_coil_e, x_term = 5.80, 7.80, 9.05
 
     for ph in ("A", "B", "C"):
         by = branch_y[ph]
         col = PHASE_COLORS[ph]["fg"]
-        bx = bridge_x[ph]
-        ax2.plot([nx, 4.55], [ny, by], color=col, lw=2.0, zorder=3)
-        _draw_inductor_coil(ax2, 4.55, by, width=1.65, loops=6, color=col, lw=2.1)
-        ax2.text(5.38, by + 0.36, branch_labels[ph], fontsize=8.4, fontweight="bold", color=col, ha="center")
-        ax2.plot([6.20, bx], [by, by], color=col, lw=2.0, zorder=3)
-        ax2.plot(bx, by, "o", color=col, markeredgecolor="#111", markersize=6.5, zorder=7)
-        ax2.text(bx - 0.24, by + 0.18, ph, fontsize=9, fontweight="bold", color=col, ha="center")
+        ax2.plot([nx, x_coil_s], [ny, by], color=col, lw=2.2, zorder=3)
+        _draw_inductor_coil(ax2, x_coil_s, by, width=(x_coil_e - x_coil_s), loops=6, color=col, lw=2.2)
+        if ph == "C":
+            ax2.text((x_coil_s + x_coil_e) / 2.0, by - 0.26, branch_labels[ph], fontsize=8.6, fontweight="bold", color=col, ha="center", va="top")
+        else:
+            ax2.text((x_coil_s + x_coil_e) / 2.0, by + 0.36, branch_labels[ph], fontsize=8.6, fontweight="bold", color=col, ha="center")
+        ax2.plot([x_coil_e, x_term], [by, by], color=col, lw=2.2, zorder=3)
+        ax2.plot(x_term, by, "o", color="white", markeredgecolor=col, markeredgewidth=2.2, markersize=8, zorder=7)
+        ax2.text(x_term + 0.22, by, term_labels[ph], fontsize=9.5, fontweight="bold", color=col, ha="left", va="center")
 
-    # 6 颗 1N5822 肖特基全桥
-    y_pos_bus = 7.25
-    y_neg_bus = 1.15
-    ax2.plot([6.75, 9.85], [y_pos_bus, y_pos_bus], color="#C0392B", lw=2.6, zorder=4)
-    ax2.plot([6.75, 9.85], [y_neg_bus, y_neg_bus], color="#1C2833", lw=2.6, zorder=4)
-    ax2.text(6.70, y_pos_bus + 0.16, "+DC", fontsize=9.2, fontweight="bold", color="#C0392B", ha="left")
-    ax2.text(6.70, y_neg_bus - 0.34, "GND (-)", fontsize=9.2, fontweight="bold", color="#1C2833", ha="left")
-
-    for ph in ("A", "B", "C"):
-        bx = bridge_x[ph]
-        by = branch_y[ph]
-        ax2.plot([bx, bx], [by, y_pos_bus], color="#34495E", lw=1.6, zorder=2)
-        dy_top = 6.82 if ph == "A" else (5.80 if ph == "B" else 5.15)
-        _draw_diode(ax2, bx, dy_top, up=True, scale=0.16)
-        ax2.plot([bx, bx], [y_neg_bus, by], color="#34495E", lw=1.6, zorder=2)
-        dy_bot = 1.62 if ph == "C" else (2.72 if ph == "B" else 3.40)
-        _draw_diode(ax2, bx, dy_bot, up=True, scale=0.16)
-
-    ax2.text(7.85, 7.85, "6× 1N5822 肖特基全桥整流", fontsize=9.2, fontweight="bold", color="#1A252F", ha="center")
-
-    # 1000uF 25V 滤波电容
-    cx_cap = 9.55
-    ax2.plot([cx_cap, cx_cap], [y_pos_bus, 4.45], color="#34495E", lw=1.8)
-    ax2.plot([cx_cap, cx_cap], [4.05, y_neg_bus], color="#34495E", lw=1.8)
-    ax2.plot([cx_cap - 0.30, cx_cap + 0.30], [4.45, 4.45], color="#111", lw=3.0)
-    ax2.plot([cx_cap - 0.30, cx_cap + 0.30], [4.05, 4.05], color="#111", lw=3.0)
-    ax2.text(cx_cap + 0.14, 4.62, "+", fontsize=10, fontweight="bold", color="#C0392B")
-    ax2.text(cx_cap - 0.08, 3.25, "1000µF\n25V\n滤波", fontsize=8.0, fontweight="bold", color="#1A252F", ha="center", va="center",
-             bbox=dict(boxstyle="round,pad=0.18", facecolor="#FDFEFE", edgecolor="#AAB7B8"))
-
-    # DC-DC 12V 模块方框
-    ax2.plot([9.85, 10.35], [y_pos_bus, 5.20], color="#C0392B", lw=2.2)
-    ax2.plot([9.85, 10.35], [y_neg_bus, 3.30], color="#1C2833", lw=2.2)
-    dcdc_box = FancyBboxPatch(
-        (10.35, 2.85), 1.65, 2.80,
-        boxstyle="round,pad=0.08,rounding_size=0.18",
-        facecolor="#EAFAF1", edgecolor="#1E8449", lw=2.2, zorder=5
+    # 线电压双向标注 (A-B 与 B-C)
+    ax2.annotate(
+        "", xy=(10.55, branch_y["A"]), xytext=(10.55, branch_y["B"]),
+        arrowprops=dict(arrowstyle="<->", color="#34495E", lw=1.6), zorder=6
     )
-    ax2.add_patch(dcdc_box)
-    ax2.text(11.175, 4.25, "DC-DC\n12V\n稳压输出\n(+ / -)", fontsize=10, fontweight="bold", color="#145A32", ha="center", va="center", zorder=6)
+    ax2.text(10.72, (branch_y["A"] + branch_y["B"]) / 2.0, "线电压\nU_AB = √3 U_ph",
+             fontsize=8.3, fontweight="bold", color="#2C3E50", ha="left", va="center")
+
+    ax2.annotate(
+        "", xy=(10.55, branch_y["B"]), xytext=(10.55, branch_y["C"]),
+        arrowprops=dict(arrowstyle="<->", color="#34495E", lw=1.6), zorder=6
+    )
+    ax2.text(10.72, (branch_y["B"] + branch_y["C"]) / 2.0, "线电压\nU_BC = √3 U_ph",
+             fontsize=8.3, fontweight="bold", color="#2C3E50", ha="left", va="center")
+
+    # 右下：指向标准电气原理图 circuit_schematic.png 的引导框
+    ax2.text(
+        8.45, 1.35,
+        "后级整流、滤波、稳压与表头接线详见标准原理图：\n"
+        "docs/images/circuit_schematic.png\n"
+        "（6×1N5822 全桥 → 1000µF/25V → DC-DC 12V → DSN-VC288）",
+        fontsize=8.6, fontweight="bold", color="#145A32", ha="center", va="center",
+        bbox=dict(boxstyle="round,pad=0.45", facecolor="#EAFAF1", edgecolor="#27AE60", lw=1.5)
+    )
 
     # =========================================================================
     # 视角 3（下方通栏）：360° 线性展开 + 12 极磁铁对齐原理图
