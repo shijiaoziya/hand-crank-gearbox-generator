@@ -108,7 +108,7 @@ for _d in (DXF_DIR, PDF_DIR, PNG_DIR):
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei"]
 plt.rcParams["axes.unicode_minus"] = False
 
-DESIGN_DATE = "2026-12-17"
+DESIGN_DATE = "2026-12-19"
 
 
 @dataclass(frozen=True)
@@ -617,15 +617,15 @@ class DualSheet:
 # 2. 五份零件工程图绘制函数 (全部尺寸直接源自 cad.params)
 # ==============================================================================
 def draw_M1_shaft() -> tuple[Path, Path, Path]:
+    from cad.params import S_MID_REAR_SHOULDER_CHAMFER
+
     l_front = S_MID_ROUND_X[0] - BEARING_FRONT_X[0]   # 32.0
     l_round = S_MID_ROUND_X[1] - S_MID_ROUND_X[0]     # 34.0
-    l_flat = S_MID_FLAT_X[1] - S_MID_FLAT_X[0]        # 56.0
-    l_rear = BEARING_REAR_X[1] - S_MID_FLAT_X[1]      # 14.0
+    l_flat = S_MID_FLAT_X[1] - S_MID_FLAT_X[0]        # 61.5
+    l_rear = BEARING_REAR_X[1] - S_MID_FLAT_X[1]      # 8.5
     l_total = l_front + l_round + l_flat + l_rear     # 136.0
-    g1_x = S_MID_GROOVE_X0S[0] - BEARING_FRONT_X[0]   # 9.5
-    g2_x = S_MID_GROOVE_X0S[1] - BEARING_FRONT_X[0]   # 27.5
-    g_w = S_MID_GROOVE_W                              # 3.2
-    g_dia = S_MID_GROOVE_DIA                          # 9.0
+    ch_std = 0.5
+    ch_rear = S_MID_REAR_SHOULDER_CHAMFER             # 1.2
     sc_aa = 2.5
 
     meta = SheetMeta(
@@ -639,10 +639,10 @@ def draw_M1_shaft() -> tuple[Path, Path, Path]:
         pdf_name="M1_中间滑移轴.pdf",
         png_name="M1_shaft.png",
         tech_notes=[
-            f"未注倒角 0.5×45°，去毛刺锐边；总长 {l_total:.1f} mm，后端 Ø{S_MID_REAR_DIA:.0f} 无需衬套。",
-            f"前端 Ø{SHAFT_DIA_STD:.2f} g6 与后端 Ø{S_MID_REAR_DIA:.2f} g6 磨削同轴度 ≤0.02 mm。",
-            f"仅中右 {l_flat:.1f} mm 单面铣平 2.0 mm 成单 D 14.00 (0/-0.05)，平面度 ≤0.02；中左 {l_round:.1f} mm 纯圆 Ø{S_MID_FLAT_DIA:.2f} h8。",
-            f"两槽适配 3 mm 切槽刀，槽宽 {g_w:.1f} (+0.10/0) mm，槽底 Ø{g_dia:.1f} (0/-0.09) mm。",
+            f"其余外缘倒角 {ch_std:.1f}×45°，右台肩（距左端 {l_front + l_round + l_flat:.1f} mm）倒角 {ch_rear:.1f}×45°（缩至 Ø{S_MID_FLAT_DIA - 2 * ch_rear:.1f}）；总长 {l_total:.2f} mm。",
+            f"前端 Ø{SHAFT_DIA_STD:.2f} g6 与后端 Ø{S_MID_REAR_DIA:.2f} g6 磨削同轴度 ≤0.02 mm，其余未注表面 Ra3.2。",
+            f"仅中右 {l_flat:.2f} mm 单面铣平 2.00 mm 成单 D {S_MID_SINGLE_D_H:.2f} (0/-0.05)，平面度 ≤0.02；中左 {l_round:.2f} mm 纯圆 Ø{S_MID_FLAT_DIA:.2f} h8。",
+            "前端取消切槽（配合 P19 通用前端隔套），后端 Ø10.00 g6 直进 6000-2RS 轴承。",
         ],
     )
     sh = DualSheet(meta)
@@ -656,39 +656,60 @@ def draw_M1_shaft() -> tuple[Path, Path, Path]:
     r10 = SHAFT_DIA_STD / 2.0
     r16 = S_MID_FLAT_DIA / 2.0
     r_rear = S_MID_REAR_DIA / 2.0
-    rg = g_dia / 2.0
     hf = S_MID_SINGLE_D_H - r16
 
-    # 1. 前端 Ø10 (含两道 3.2 mm 宽槽)
-    gx1a, gx1b = x0 + g1_x, x0 + g1_x + g_w
-    gx2a, gx2b = x0 + g2_x, x0 + g2_x + g_w
+    # 1. 前端 Ø10 (无槽，左端 0.5×45° 倒角)
     front_pts = [
-        (x0, yc - r10), (x0, yc + r10),
-        (gx1a, yc + r10), (gx1a, yc + rg), (gx1b, yc + rg), (gx1b, yc + r10),
-        (gx2a, yc + r10), (gx2a, yc + rg), (gx2b, yc + rg), (gx2b, yc + r10),
-        (x1, yc + r10),
+        (x0, yc - (r10 - ch_std)),
+        (x0 + ch_std, yc - r10),
         (x1, yc - r10),
-        (gx2b, yc - r10), (gx2b, yc - rg), (gx2a, yc - rg), (gx2a, yc - r10),
-        (gx1b, yc - r10), (gx1b, yc - rg), (gx1a, yc - rg), (gx1a, yc - r10),
+        (x1, yc + r10),
+        (x0 + ch_std, yc + r10),
+        (x0, yc + (r10 - ch_std)),
     ]
     sh.polyline(front_pts, closed=True)
-    for gx in (gx1a, gx1b, gx2a, gx2b):
-        sh.line((gx, yc - rg), (gx, yc + rg))
+    sh.line((x0 + ch_std, yc - r10), (x0 + ch_std, yc + r10))
 
-    # 2. 中左纯圆 Ø16 段 (不画扁方棱线)
-    sh.rect(x1, yc - r16, l_round, S_MID_FLAT_DIA)
+    # 2. 中左纯圆 Ø16 段 (左端 0.5×45° 倒角)
+    round_pts = [
+        (x1, yc - (r16 - ch_std)),
+        (x1 + ch_std, yc - r16),
+        (x2, yc - r16),
+        (x2, yc + r16),
+        (x1 + ch_std, yc + r16),
+        (x1, yc + (r16 - ch_std)),
+    ]
+    sh.polyline(round_pts, closed=True)
+    sh.line((x1 + ch_std, yc - r16), (x1 + ch_std, yc + r16))
 
-    # 3. 中右局部单 D Ø16/14 段 (上侧切平 2.00 mm 至 yc + 6.0，下侧保留 yc - 8.0 原圆底)
-    sh.rect(x2, yc - r16, l_flat, S_MID_SINGLE_D_H)
+    # 3. 中右局部单 D Ø16/14 段 (右肩 1.2×45° 倒角)
+    flat_pts = [
+        (x2, yc - r16),
+        (x3 - ch_rear, yc - r16),
+        (x3, yc - (r16 - ch_rear)),
+        (x3, yc + hf),
+        (x2, yc + hf),
+    ]
+    sh.polyline(flat_pts, closed=True)
+    sh.line((x3 - ch_rear, yc - r16), (x3 - ch_rear, yc + hf))
 
-    # 4. 后端 Ø10 段
-    sh.rect(x3, yc - r_rear, l_rear, S_MID_REAR_DIA)
+    # 4. 后端 Ø10 段 (右端 0.5×45° 倒角)
+    rear_pts = [
+        (x3, yc - r_rear),
+        (x4 - ch_std, yc - r_rear),
+        (x4, yc - (r_rear - ch_std)),
+        (x4, yc + (r_rear - ch_std)),
+        (x4 - ch_std, yc + r_rear),
+        (x3, yc + r_rear),
+    ]
+    sh.polyline(rear_pts, closed=True)
+    sh.line((x4 - ch_std, yc - r_rear), (x4 - ch_std, yc + r_rear))
 
     # 中心线
     sh.line((x0 - 5.0, yc), (x4 + 5.0, yc), layer="03_CENTER")
     sh.text("主视图 (1:1)", (0.5 * (x0 + x4), yc + 44.0), height=3.2, ha="center", va="bottom", weight="bold")
 
-    # A-A 剖切符号 (位于中右双扁段中心)
+    # A-A 剖切符号 (位于中右单D段中心)
     xa = x2 + 0.5 * l_flat
     sh.line((xa, yc + 11.0), (xa, yc + 15.0), layer="01_OUTLINE")
     sh.line((xa, yc - 11.0), (xa, yc - 15.0), layer="01_OUTLINE")
@@ -702,15 +723,13 @@ def draw_M1_shaft() -> tuple[Path, Path, Path]:
     sh.dim_linear((x3, yc + r_rear), (x4, yc + r_rear), (x3, yc + 20.0), text=f"{l_rear:.2f}")
     sh.dim_linear((x0, yc + r10), (x4, yc + r_rear), (x0, yc + 31.0), text=f"{l_total:.2f}")
 
-    # 下侧槽位与各段直径
-    sh.dim_linear((x0, yc - r10), (gx1a, yc - r10), (x0, yc - 17.0), text=f"{g1_x:.1f}")
-    sh.dim_linear((x0, yc - r10), (gx2a, yc - r10), (x0, yc - 27.0), text=f"{g2_x:.1f}")
-
-    sh.callout((gx1a + 0.5 * g_w, yc + rg), (x0 + 16.0, yc + 12.5), f"2×槽宽 {g_w:.1f} / 槽底 Ø{g_dia:.1f}", ha="left")
-    sh.callout((x0 + 18.0, yc - r10), (x0 + 28.0, yc - 37.0), f"Ø{SHAFT_DIA_STD:.2f} g6", ha="left")
-    sh.callout((x1 + 0.5 * l_round, yc - r16), (x1 + 4.0, yc - 25.0), f"Ø{S_MID_FLAT_DIA:.2f} h8 (纯圆)", ha="left")
-    sh.callout((x2 + 0.5 * l_flat, yc - r16), (x2 + 12.0, yc - 25.0), f"Ø{S_MID_FLAT_DIA:.2f} h8 (单D {S_MID_SINGLE_D_H:.2f})", ha="left")
-    sh.callout((x3 + 0.5 * l_rear, yc - r_rear), (x3 + 10.0, yc - 16.0), f"Ø{S_MID_REAR_DIA:.2f} g6", ha="left")
+    # 下侧直径与倒角引线标注（全部满足 ha="left" 时 xytext[0]>=xy[0]、ha="right" 时 xytext[0]<=xy[0]，且在图框内、避开字母 A）
+    sh.callout((x0 + 0.25, yc - r10 + 0.25), (x0 + 3.0, yc - 13.0), f"3×{ch_std:.1f}×45°", ha="left")
+    sh.callout((x0 + 24.0, yc - r10), (x0 + 26.0, yc - 24.0), f"Ø{SHAFT_DIA_STD:.2f} g6", ha="left")
+    sh.callout((x1 + 0.5 * l_round, yc - r16), (x1 + 20.0, yc - 24.0), f"Ø{S_MID_FLAT_DIA:.2f} h8 (纯圆)", ha="left")
+    sh.callout((x2 + 34.0, yc - r16), (x2 + 36.0, yc - 24.0), f"Ø{S_MID_FLAT_DIA:.2f} h8 (单D {S_MID_SINGLE_D_H:.2f})", ha="left")
+    sh.callout((x3 - 0.6, yc - r16 + 0.6), (x3 - 3.0, yc - 15.0), f"右肩 {ch_rear:.1f}×45°", ha="right")
+    sh.callout((x3 + 0.5 * l_rear, yc - r_rear), (x3 + 7.5, yc - 14.0), f"Ø{S_MID_REAR_DIA:.2f} g6", ha="left")
 
     # A-A 移出断面图 (比例 2.5:1, 中心在 (240.0, 135.0))
     cx_aa, cy_aa = 240.0, 135.0

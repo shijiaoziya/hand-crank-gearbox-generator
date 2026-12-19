@@ -45,6 +45,8 @@ from cad.params import (
     L_INNER,
     M1B_X,
     M4_THROUGH_HOLE_PRINT,
+    P1_HUB_DIA,
+    P1_HUB_LEN,
     P2_HUB_DIA,
     P2_HUB_LEN,
     P3_BORE_DIA,
@@ -147,41 +149,37 @@ def _extrude_x_cyl(x0: float, x1: float, y: float, z: float, dia: float) -> cq.W
 
 
 def build_P1_gear_Z64_input() -> cq.Workplane:
-    """P1: 输入轴一级 64T 大齿轮（带减重孔、Ø28×8.0 mm 轮毂与 2×M4 热熔顶丝孔）。"""
+    """P1: 输入轴一级 64T 大齿轮（带减重孔、Ø32×14.0 mm 轮毂与 120° 均布 3×Ø5.6 mm M4 热熔铜螺母孔）。"""
     local = make_spur_gear(
         z=Z1,
         width=B1,
         bore_dia=SHAFT_DIA_STD + 0.15,
         phase_deg=90.0,
-        hub_dia=28.0,
-        hub_length=8.0,
+        hub_dia=P1_HUB_DIA,
+        hub_length=P1_HUB_LEN,
         lighten_holes=6,
         lighten_hole_dia=22.0,
         lighten_pcd=76.0,
     )
-    # 旋转至全局 +X，轮毂位于 +X 侧 [16.0, 24.0]（完全避开 X=0 前铝板与 X>=25 的 P3）
+    # 旋转至全局 +X，轮毂位于 +X 侧 [16.0, 30.0]（完全避开 X=0 前铝板与 Y_MID 的 P3）
     g = orient_gear_to_global_x(local, X1_CENTER, Y_IN, Z_SHAFT, B1)
-    # 2×M4 热熔顶丝孔（Ø5.6 mm，90° 布置于轮毂中心 X=20.0）
-    x_set = X1_CENTER + B1 / 2.0 + 4.0  # 20.0
-    set_hole_z = (
-        cq.Workplane("XY")
-        .workplane(offset=Z_SHAFT)
-        .center(x_set, Y_IN)
-        .circle(HEAT_INSERT_M4_DIA / 2.0)
-        .extrude(16.0)
-    )
-    set_hole_y = (
-        cq.Workplane("XZ")
-        .workplane(offset=-Y_IN)
-        .center(x_set, Z_SHAFT)
-        .circle(HEAT_INSERT_M4_DIA / 2.0)
-        .extrude(-16.0)
-    )
-    return g.cut(set_hole_z).cut(set_hole_y)
+    # 3×M4 热熔铜螺母孔（Ø5.6 mm，0°/120°/240° 均布于轮毂中心 X=23.0）
+    x_set = X1_CENTER + B1 / 2.0 + P1_HUB_LEN / 2.0  # 23.0
+    hole_len = P1_HUB_DIA / 2.0 + 2.0
+    for deg in (0.0, 120.0, 240.0):
+        rad = math.radians(deg)
+        hole_cyl = cq.Solid.makeCylinder(
+            HEAT_INSERT_M4_DIA / 2.0,
+            hole_len,
+            cq.Vector(x_set, Y_IN, Z_SHAFT),
+            cq.Vector(0.0, math.cos(rad), math.sin(rad)),
+        )
+        g = g.cut(cq.Workplane("XY").newObject([hole_cyl]))
+    return g
 
 
 def build_P2_gear_Z17_stage1() -> cq.Workplane:
-    """P2: 中间轴一级 17T 从动小齿轮（精确对齿相位，Ø22×3.0 mm 轮毂 + Ø2.8 mm M3 顶丝孔，兼容 v1.0.0 已打印件）。"""
+    """P2: 中间轴一级 17T 从动小齿轮（精确对齿相位，Ø24×7.8 mm 轮毂 + 120° 均布 3×Ø4.2 mm M3 热熔铜螺母孔）。"""
     phase = meshing_phase_deg(Z2, driver_phase_deg=90.0, z_driver=Z1)
     local = make_spur_gear(
         z=Z2,
@@ -192,15 +190,19 @@ def build_P2_gear_Z17_stage1() -> cq.Workplane:
         hub_length=P2_HUB_LEN,
     )
     g = orient_gear_to_global_x(local, X1_CENTER, Y_MID, Z_SHAFT, B1)
-    # 1×M3 顶丝底孔 Ø2.8 mm（位于轮毂中心 X=17.5，兼容 v1.0.0）
-    set_hole = (
-        cq.Workplane("XY")
-        .workplane(offset=Z_SHAFT)
-        .center(X1_CENTER + B1 / 2.0 + P2_HUB_LEN / 2.0, Y_MID)
-        .circle(2.8 / 2.0)
-        .extrude(14.0)
-    )
-    return g.cut(set_hole)
+    # 3×M3 热熔铜螺母孔（Ø4.2 mm，0°/120°/240° 均布于轮毂中心 X=19.9）
+    x_set = X1_CENTER + B1 / 2.0 + P2_HUB_LEN / 2.0  # 19.9
+    hole_len = P2_HUB_DIA / 2.0 + 2.0
+    for deg in (0.0, 120.0, 240.0):
+        rad = math.radians(deg)
+        hole_cyl = cq.Solid.makeCylinder(
+            HEAT_INSERT_M3_DIA / 2.0,
+            hole_len,
+            cq.Vector(x_set, Y_MID, Z_SHAFT),
+            cq.Vector(0.0, math.cos(rad), math.sin(rad)),
+        )
+        g = g.cut(cq.Workplane("XY").newObject([hole_cyl]))
+    return g
 
 
 def build_P3_triple_sliding_cluster(shift_s: float = 0.0) -> cq.Workplane:
@@ -1268,12 +1270,13 @@ def build_P18_M1_rear_bushing() -> cq.Workplane:
 
 
 def build_P19_M1_groove_spacers() -> cq.Workplane:
-    """P19: 一对配合 M1 3.2 mm 宽槽的 Ø10.2 ID / Ø16.0 OD × 2.0 mm 厚垫圈（定位于 M1 两道槽中心）。"""
+    """P19: 一对通用前端轴承隔套（Ø10.2 ID / Ø13.6 OD × 5.9 mm 厚，总装分别位于 Y_IN 与 Y_MID 的 X ∈ [0.05, 5.95]）。"""
+    x0 = 0.05
+    x1 = x0 + P19_THICK  # 5.95
     solids: list[cq.Shape] = []
-    for gx0 in S_MID_GROOVE_X0S:
-        xc = gx0 + 0.5 * (S_MID_GROOVE_W - P19_THICK)
-        ring = _extrude_x_cyl(xc, xc + P19_THICK, Y_MID, Z_SHAFT, P19_OD).cut(
-            _extrude_x_cyl(xc - 0.5, xc + P19_THICK + 0.5, Y_MID, Z_SHAFT, P19_ID)
+    for y_ax in (Y_IN, Y_MID):
+        ring = _extrude_x_cyl(x0, x1, y_ax, Z_SHAFT, P19_OD).cut(
+            _extrude_x_cyl(x0 - 0.5, x1 + 0.5, y_ax, Z_SHAFT, P19_ID)
         )
         solids.append(ring.val())
     comp = cq.Compound.makeCompound(solids)

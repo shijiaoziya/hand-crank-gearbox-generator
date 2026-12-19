@@ -69,6 +69,7 @@ from cad.params import (
     P17_X,
     P17_Y,
     P17_Z,
+    P19_OD,
     ROD_DIA,
     S_MID_FLAT_DIA,
     S_MID_FLAT_X,
@@ -256,6 +257,8 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
         ("REF_acrylic_right vs P12_front", acrylic_r, p12_f),
         ("REF_acrylic_right vs P13_rear", acrylic_r, p13_r),
         ("P19 vs M1", p19, m1),
+        ("P19 vs S_in", p19, in_shaft),
+        ("P19 vs P1", p19, p1),
         ("P19 vs P2", p19, p2),
         ("P19 vs P12_front", p19, p12_f),
         ("P8A vs P8B (s=0)", p8a_0, p8b_0),
@@ -311,6 +314,7 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
         p8b = build_P8B_shift_knob(s_val)
 
         dyn_pairs = [
+            (f"G{gear_name}(s={s_val:.0f}) P1 vs P3", p1, p3),
             (f"G{gear_name}(s={s_val:.0f}) P3 vs P4", p3, p4),
             (f"G{gear_name}(s={s_val:.0f}) M3 vs P3", m3, p3),
             (f"G{gear_name}(s={s_val:.0f}) M3 vs P4", m3, p4),
@@ -353,15 +357,15 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
     """v1.4.0 自动化 DFA 物理可装配性与 0 支撑快打断言（DFA-1 ~ DFA-11）。"""
     results: list[tuple[str, bool, str]] = []
 
-    # DFA-1: P3 后端 Ø16.3/14.3 单 D 孔从 M1 后端 Ø10 滑入，全 4 挡整体在 [24, 114] 内且后端 12 mm 单 D 孔全程在 [58, 114] 内；
-    #        P2 不与两道宽槽及 Ø16 台肩干涉；旋转 90°/180° 均产生显著干涉证明单 D 机械防转锁死
+    # DFA-1: P3 后端 Ø16.3/14.3 单 D 孔从 M1 后端 Ø10 滑入，全 4 挡整体在 [24, 119.5] 内且后端 12 mm 单 D 孔全程在 [58, 119.5] 内；
+    #        M1 无槽延段 61.50 mm，P2 (7.8 mm 轮毂) 与 M1 Ø16 台肩间隙 >= 0.15 mm，P19 (OD=13.6 < 14.8) 零干涉；旋转 90°/180° 显著干涉
     p3_s0_min = P3_CENTERS_S0[0] - B2 / 2.0
     p3_s0_max = P3_CENTERS_S0[-1] + B2 / 2.0
     p3_sn_max = P3_CENTERS_S0[-1] + SHIFT_POSITIONS["N"] + B2 / 2.0
     p3_flat_s0_min = p3_s0_max - P3_FLAT_BORE_LEN
     p2_bb = build_P2_gear_Z17_stage1().val().BoundingBox()
-    g1_end = S_MID_GROOVE_X0S[0] + S_MID_GROOVE_W
-    g2_start = S_MID_GROOVE_X0S[1]
+    p2_shoulder_gap = S_MID_MID_X[0] - p2_bb.xmax
+    m1_flat_len = S_MID_FLAT_X[1] - S_MID_FLAT_X[0]
     p3_flat_r_dist = P3_BORE_SINGLE_D_H - P3_BORE_DIA / 2.0
     m1_check = build_M1_intermediate_sliding_shaft()
     p3_check = build_P3_triple_sliding_cluster(0.0)
@@ -373,20 +377,20 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
         p3_flat_r_dist > S_MID_REAR_DIA / 2.0
         and P3_BORE_DIA > S_MID_FLAT_DIA
         and P3_BORE_SINGLE_D_H > S_MID_SINGLE_D_H
+        and abs(m1_flat_len - 61.5) < 1e-6
         and p3_s0_min >= S_MID_MID_X[0]
         and p3_sn_max <= S_MID_MID_X[1]
         and p3_flat_s0_min >= S_MID_FLAT_X[0]
         and p3_sn_max <= S_MID_FLAT_X[1]
-        and p2_bb.xmin >= g1_end - 1e-6
-        and p2_bb.xmax <= g2_start + 1e-6
-        and p2_bb.xmax <= S_MID_MID_X[0] + 1e-6
+        and p2_shoulder_gap >= 0.15 - 1e-6
+        and P19_OD < 14.8
         and rot90_vol > 50.0
         and rot180_vol > 50.0
     )
     results.append((
-        "DFA-1 (M1+P3单D防转穿装与槽位)",
+        "DFA-1 (M1无槽61.5+P3单D+P2/P19)",
         dfa1,
-        f"flat_r={p3_flat_r_dist:.2f}>{S_MID_REAR_DIA/2:.2f}, D_H={P3_BORE_SINGLE_D_H:.2f}>{S_MID_SINGLE_D_H:.2f}, rot90={rot90_vol:.1f}mm³, rot180={rot180_vol:.1f}mm³, P3=[{p3_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_MID_X}, flat=[{p3_flat_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_FLAT_X}, P2=[{p2_bb.xmin:.1f},{p2_bb.xmax:.1f}]",
+        f"flat_len={m1_flat_len:.2f}mm, P2_gap={p2_shoulder_gap:.2f}mm>=0.15, P19_OD={P19_OD:.1f}<14.8, rot90={rot90_vol:.1f}mm³, rot180={rot180_vol:.1f}mm³, P3=[{p3_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_MID_X}, flat=[{p3_flat_s0_min:.1f},{p3_sn_max:.1f}] in {S_MID_FLAT_X}",
     ))
 
     # DFA-2: P8A 底部 -X 下垂耳片 Z∈[132,139] 与 M3/P11 水平同轴

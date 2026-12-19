@@ -75,7 +75,7 @@ PRINTED_PARTS: list[tuple[str, str, int, np.ndarray]] = [
     ("P15_coil_bobbin", "工字绕线骨架 (9槽专用)", 9, C_GEN),
     ("P16_winding_jig", "手电钻快速绕线工装", 1, C_MECH),
     ("P17_detent_bar", "4挡钢珠定位条 (1/2/3/N)", 1, C_MECH),
-    ("P19_M1_groove_spacers", "M1 退刀槽双垫圈 (Ø10.2/16×2)", 1, C_MECH),
+    ("P19_M1_groove_spacers", "通用前端轴承隔套 (Ø10.2/13.6×5.9 ×2)", 1, C_MECH),
 ]
 
 # 5 个金属加工件元数据：(名称, 中文名, 需求说明, 构建函数, 金属色RGB)

@@ -69,11 +69,9 @@ from cad.params import (
     S_IN_REAR_X,
     S_MID_FLAT_DIA,
     S_MID_FLAT_X,
-    S_MID_GROOVE_DIA,
-    S_MID_GROOVE_W,
-    S_MID_GROOVE_X0S,
     S_MID_MID_X,
     S_MID_REAR_DIA,
+    S_MID_REAR_SHOULDER_CHAMFER,
     S_MID_ROUND_X,
     S_MID_SINGLE_D_H,
     S_OUT_FLAT_ACROSS,
@@ -124,17 +122,17 @@ def _extrude_x_cylinder(x0: float, x1: float, y: float, z: float, dia: float) ->
 
 
 def build_M1_intermediate_sliding_shaft() -> cq.Workplane:
-    """M1: 4段阶梯滑移轴（前端Ø10[-8,24] + 中左纯圆Ø16[24,58] + 中右单D Ø16/14[58,114] + 后端Ø10[114,128]），含两道3.2mm宽槽。"""
+    """M1: 4段阶梯无槽滑移轴（前端Ø10[-8,24] + 中左纯圆Ø16[24,58] + 中右单D Ø16/14[58,119.5] + 后端Ø10[119.5,128]），右台肩1.2×45°倒角。"""
     x_front = BEARING_FRONT_X[0]     # -8.0
     x_rear = BEARING_REAR_X[1]       # 128.0
     round_x0, round_x1 = S_MID_ROUND_X  # (24.0, 58.0)
-    flat_x0, flat_x1 = S_MID_FLAT_X     # (58.0, 114.0)
+    flat_x0, flat_x1 = S_MID_FLAT_X     # (58.0, 119.5)
 
-    # 1. 前端 Ø10.0 轴段 [-8.0, 24.0] (32 mm)
+    # 1. 前端 Ø10.0 轴段 [-8.0, 24.0] (32.00 mm)
     front_seg = _extrude_x_cylinder(x_front, round_x0, Y_MID, Z_SHAFT, SHAFT_DIA_STD)
-    # 2. 中左纯圆 Ø16.0 轴段 [24.0, 58.0] (34 mm)
+    # 2. 中左纯圆 Ø16.0 轴段 [24.0, 58.0] (34.00 mm)
     round_seg = _extrude_x_cylinder(round_x0, round_x1, Y_MID, Z_SHAFT, S_MID_FLAT_DIA)
-    # 3. 中右单 D Ø16.0 / 14.0 滑移段 [58.0, 114.0] (56 mm)
+    # 3. 中右单 D Ø16.0 / 14.0 滑移段 [58.0, 119.5] (61.50 mm)
     flat_local = make_single_d_wire(
         cq.Workplane("XY"), S_MID_FLAT_DIA, S_MID_SINGLE_D_H
     ).extrude(flat_x1 - flat_x0)
@@ -142,17 +140,28 @@ def build_M1_intermediate_sliding_shaft() -> cq.Workplane:
         flat_local.rotate((0, 0, 0), (0, 1, 0), 90.0)
         .translate((flat_x0, Y_MID, Z_SHAFT))
     )
-    # 4. 后端 Ø10.0 轴段 [114.0, 128.0] (14 mm，直接进后 6000-2RS 轴承)
+    # 4. 后端 Ø10.0 轴段 [119.5, 128.0] (8.50 mm，直接进后 6000-2RS 轴承)
     rear_seg = _extrude_x_cylinder(flat_x1, x_rear, Y_MID, Z_SHAFT, S_MID_REAR_DIA)
 
     shaft = front_seg.union(round_seg).union(flat_seg).union(rear_seg)
 
-    # 5. 两道槽：位置 S_MID_GROOVE_X0S (1.5, 19.5)，宽 S_MID_GROOVE_W (3.2)，槽底 S_MID_GROOVE_DIA (9.0)
-    for gx0 in S_MID_GROOVE_X0S:
-        ring_outer = _extrude_x_cylinder(gx0, gx0 + S_MID_GROOVE_W, Y_MID, Z_SHAFT, SHAFT_DIA_STD + 1.0)
-        ring_inner = _extrude_x_cylinder(gx0, gx0 + S_MID_GROOVE_W, Y_MID, Z_SHAFT, S_MID_GROOVE_DIA)
-        groove_cut = ring_outer.cut(ring_inner)
-        shaft = shaft.cut(groove_cut)
+    # 5. 右端 Ø16 台肩 X=119.5 倒角 1.2×45°（锥形切除环：X∈[118.3, 119.5] 将 Ø16 缩至 Ø13.6，避开单 D 棱边 OCC chamfer 失败）
+    ch = S_MID_REAR_SHOULDER_CHAMFER
+    r_mid = S_MID_FLAT_DIA / 2.0
+    pad = 0.1
+    x_a = flat_x1 - ch - pad
+    x_b = flat_x1 + pad
+    ring_outer = _extrude_x_cylinder(x_a, x_b, Y_MID, Z_SHAFT, S_MID_FLAT_DIA + 3.0)
+    cone_inner = (
+        cq.Workplane("YZ")
+        .workplane(offset=x_a)
+        .center(Y_MID, Z_SHAFT)
+        .circle(r_mid + pad)
+        .workplane(offset=x_b - x_a)
+        .circle(r_mid - ch - pad)
+        .loft()
+    )
+    shaft = shaft.cut(ring_outer.cut(cone_inner))
 
     return shaft
 

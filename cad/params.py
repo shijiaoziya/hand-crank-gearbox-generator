@@ -52,16 +52,18 @@ S_IN_REAR_X: float = 128.0
 # 中间滑移轴 S_mid（金属件 M1）
 # 2026-12-17 v1.2.2 车间工艺优化（中左纯圆+中右铣扁+后端Ø10直进轴承，取消M1B/P18）
 # 2026-12-17 v1.3.1 M1与P3改单D型（轴14.00/孔14.30）免翻面易铣削
+# 2026-12-19 v1.4.1 M1取消两道3.2mm槽、单D延段至61.50mm、右肩1.2×45°倒角
 S_MID_FLAT_DIA: float = 16.0         # 中间段外圆 Ø16.0 mm
 S_MID_SINGLE_D_H: float = 14.0       # Ø16.00 单面铣平 2.00 mm，平面到对侧圆底总高 14.00 (0/-0.05) mm
 S_MID_FLAT_ACROSS: float = S_MID_SINGLE_D_H  # 兼容别名
-S_MID_MID_X: tuple[float, float] = (24.0, 114.0)        # 中间 Ø16 总区间（中左 34 + 中右 56 = 90 mm）
+S_MID_MID_X: tuple[float, float] = (24.0, 119.5)        # 中间 Ø16 总区间（中左 34 + 中右 61.5 = 95.5 mm）
 S_MID_ROUND_X: tuple[float, float] = (24.0, 58.0)       # 中左 34.0 mm 纯圆段，不铣扁
-S_MID_FLAT_X: tuple[float, float] = (58.0, 114.0)       # 中右 56.0 mm 局部单 D 段，右端开口直进刀
-S_MID_REAR_DIA: float = 10.0         # 后端恢复 Ø10 直接进后 6000-2RS 轴承，彻底取消 M1B/P18
-S_MID_GROOVE_X0S: tuple[float, float] = (1.5, 19.5)     # 两道卡簧/退刀槽左端坐标（距左端 -8.0 分别为 9.5 与 27.5 mm）
-S_MID_GROOVE_W: float = 3.2          # 槽宽 3.2 mm（适配 3 mm 最小切槽刀）
-S_MID_GROOVE_DIA: float = 9.0        # 槽底 Ø9.0 mm
+S_MID_FLAT_X: tuple[float, float] = (58.0, 119.5)       # 中右 61.5 mm 局部单 D 段，右端开口直进刀
+S_MID_REAR_DIA: float = 10.0         # 后端恢复 Ø10 (8.50 mm, X∈[119.5,128.0]) 直接进后 6000-2RS 轴承
+S_MID_REAR_SHOULDER_CHAMFER: float = 1.2                # 右端 Ø16 台肩 X=119.5 倒角 1.2×45°（端面缩至 Ø13.6 < Ø14.8 内圈）
+S_MID_GROOVE_X0S: tuple[float, ...] = ()                # v1.4.1 取消切槽
+S_MID_GROOVE_W: float = 3.2          # deprecated in v1.4.1（兼容常量，避免外部导入报错）
+S_MID_GROOVE_DIA: float = 9.0        # deprecated in v1.4.1（兼容常量，避免外部导入报错）
 P3_BORE_DIA: float = 16.3            # 滑移齿轮内孔外圆 Ø16.3 mm
 P3_BORE_SINGLE_D_H: float = 14.3     # 单 D 孔总高 14.30 mm（平边距圆心 6.15 mm > Ø10 半径 5.00 mm，无阻滑入）
 P3_BORE_ACROSS: float = P3_BORE_SINGLE_D_H  # 兼容别名
@@ -169,10 +171,10 @@ P6B_MOUNT_HOLES_YZ: list[tuple[float, float]] = [
 P6_CONSOLE_Y: tuple[float, float] = P6B_Y
 P6_CONSOLE_X: tuple[float, float] = P6B_X
 
-# P19_M1_groove_spacers（配合 M1 3.2 mm 宽槽的 Ø10.2/Ø16.0×2.0 mm 垫圈）
+# P19_M1_groove_spacers（v1.4.1 通用前端轴承隔套 × 2，分别位于 Y_IN 与 Y_MID 的 X ∈ [0.05, 5.95]）
 P19_ID: float = 10.2
-P19_OD: float = 16.0
-P19_THICK: float = 2.0
+P19_OD: float = 13.6
+P19_THICK: float = 5.9
 
 # P16_winding_jig（绕线工装）
 P16_CHUCK_DIA: float = 8.0                              # Ø8 mm 夹柄
@@ -289,9 +291,11 @@ P7_HOLE_XS: tuple[float, float] = (41.0, 107.0)
 P7_HOLE_YS: tuple[float, float] = (-13.0, 13.0)
 P7_HOLE_DIA: float = 3.4             # 4 × Ø3.4 mm M3 过孔
 
-# P2 一级从动小齿轮轮毂与 P9 手摇手柄（v1.0.0 原值，保住已打印 P2 与 P9_handle）
-P2_HUB_DIA: float = 22.0
-P2_HUB_LEN: float = 3.0              # X ∈ [16.0, 19.0]，Ø2.8 mm M3 顶丝孔
+# P1/P2 一级齿轮轮毂加厚三孔锁死（2026-12-19 v1.4.1）与 P9 手摇手柄
+P1_HUB_DIA: float = 32.0
+P1_HUB_LEN: float = 14.0             # X ∈ [16.0, 30.0]，X=23.0 均布 3×Ø5.6 mm M4 热熔孔
+P2_HUB_DIA: float = 24.0
+P2_HUB_LEN: float = 7.8              # X ∈ [16.0, 23.8]，X=19.9 均布 3×Ø4.2 mm M3 热熔孔
 P9_HANDLE_LEN: float = 85.0          # X ∈ [-123.0, -38.0]，配 3×M8 平垫片(4.8mm)后 M8×110 末端位于 X=-17.8 mm
 
 # 热熔螺母预留孔径

@@ -322,7 +322,7 @@ def export_metal_dxf_drawings() -> None:
     msp.add_line((cx - dx, hf), (cx + dx, hf), dxfattribs={"layer": "OUTLINE"})
     _add_dxf_text(
         msp,
-        f"M1 中间滑移轴 (45钢调质) 总长 136.0 mm | 前端 Ø{SHAFT_DIA_STD:.0f} g6 | 中左纯圆 Ø{S_MID_FLAT_DIA:.0f} | 中右单D {S_MID_SINGLE_D_H:.1f} / Ø{S_MID_FLAT_DIA:.0f} | 后端 Ø{S_MID_REAR_DIA:.0f} | 2×槽宽{S_MID_GROOVE_W:.1f}",
+        f"M1 中间滑移轴 (45钢调质) 总长 136.0 mm | 前端 Ø{SHAFT_DIA_STD:.0f} g6 (32.00) | 中左纯圆 Ø{S_MID_FLAT_DIA:.0f} (34.00) | 中右单D {S_MID_SINGLE_D_H:.1f}/Ø{S_MID_FLAT_DIA:.0f} (61.50, 右肩1.2×45°) | 后端 Ø{S_MID_REAR_DIA:.0f} (8.50)",
         (0.0, 18.0),
     )
     doc.saveas(str(DXF_DIR / "M1_shaft.dxf"))
@@ -405,9 +405,9 @@ def render_metal_blueprint_png() -> None:
             sp.set_color("#356196")
         ax.grid(True, color="#1D416E", linestyle=":", linewidth=0.6)
 
-    # 1. M1 中间滑移轴 (4段阶梯 + 2道宽3.2mm槽)
+    # 1. M1 中间滑移轴 (4段阶梯无槽, 右肩1.2×45°倒角)
     ax = axes[0, 0]
-    style_ax(ax, "M1 中间滑移轴 (45钢调质) — 总长 136.0 mm (无需衬套)")
+    style_ax(ax, "M1 中间滑移轴 (45钢调质) — 总长 136.0 mm (无槽延段)")
     r16 = S_MID_FLAT_DIA / 2.0
     hf_d = S_MID_SINGLE_D_H - r16
     for x0, x1, y_bot, y_top in [
@@ -417,13 +417,11 @@ def render_metal_blueprint_png() -> None:
         (S_MID_FLAT_X[1], 128, -S_MID_REAR_DIA / 2.0, S_MID_REAR_DIA / 2.0),
     ]:
         ax.add_patch(patches.Rectangle((x0, y_bot), x1 - x0, y_top - y_bot, fill=False, edgecolor="#E6F1FF", lw=1.6))
-    for gx0 in S_MID_GROOVE_X0S:
-        ax.add_patch(patches.Rectangle((gx0, -S_MID_GROOVE_DIA / 2), S_MID_GROOVE_W, S_MID_GROOVE_DIA, fill=False, edgecolor="#FFD166", lw=1.0))
     ax.axhline(0, color="#FF6B6B", ls="-.", lw=0.8)
-    ax.annotate("前端 Ø10 g6 (2槽宽3.2)", xy=(6, 5), xytext=(-10, 12), color="#FFD166", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#FFD166"))
-    ax.annotate(f"中左纯圆 Ø{S_MID_FLAT_DIA:.0f}", xy=(41, S_MID_FLAT_DIA / 2.0), xytext=(22, 14), color="#9EE493", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#9EE493"))
-    ax.annotate(f"中右单D Ø{S_MID_FLAT_DIA:.0f}/{S_MID_SINGLE_D_H:.0f}", xy=(86, hf_d), xytext=(68, 14), color="#FFD166", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#FFD166"))
-    ax.annotate(f"后端 Ø{S_MID_REAR_DIA:.0f} 直进轴承", xy=(121, -S_MID_REAR_DIA / 2.0), xytext=(88, -16), color="#9EE493", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#9EE493"))
+    ax.annotate("前端 Ø10 g6 (32.00无槽)", xy=(8, 5), xytext=(-12, 12), color="#FFD166", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#FFD166"))
+    ax.annotate(f"中左纯圆 Ø{S_MID_FLAT_DIA:.0f} (34.00)", xy=(41, S_MID_FLAT_DIA / 2.0), xytext=(22, 14), color="#9EE493", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#9EE493"))
+    ax.annotate(f"中右单D {S_MID_SINGLE_D_H:.0f}/Ø{S_MID_FLAT_DIA:.0f} (61.50)", xy=(88, hf_d), xytext=(66, 14), color="#FFD166", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#FFD166"))
+    ax.annotate(f"后端 Ø{S_MID_REAR_DIA:.0f} (8.50, 右肩1.2×45°)", xy=(123.5, -S_MID_REAR_DIA / 2.0), xytext=(78, -16), color="#9EE493", fontsize=8.5, arrowprops=dict(arrowstyle="->", color="#9EE493"))
     ax.set_xlim(-18, 138)
     ax.set_ylim(-20, 22)
 
