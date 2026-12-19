@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import math
+import math
 import os
 import sys
 import time
@@ -63,7 +65,9 @@ from cad.params import (
     P7_HOLE_XS,
     P7_HOLE_YS,
     P14_OD,
+    P14_SLOT_SIZE,
     P14_X,
+    P14B_HOLE_R,
     P14B_ID,
     P14B_X,
     P17_X,
@@ -354,7 +358,7 @@ def check_brep_interferences() -> tuple[bool, list[str]]:
 
 
 def check_dfa_assertions() -> tuple[bool, list[str]]:
-    """v1.4.0 自动化 DFA 物理可装配性与 0 支撑快打断言（DFA-1 ~ DFA-11）。"""
+    """v1.4.2 自动化 DFA 物理可装配性与 0 支撑快打断言（DFA-1 ~ DFA-12）。"""
     results: list[tuple[str, bool, str]] = []
 
     # DFA-1: P3 后端 Ø16.3/14.3 单 D 孔从 M1 后端 Ø10 滑入，全 4 挡整体在 [24, 119.5] 内且后端 12 mm 单 D 孔全程在 [58, 119.5] 内；
@@ -594,20 +598,53 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
             .extrude(80.0)
         )
         wrench_block_vol = max(wrench_block_vol, brep_intersect_vol(ch, p6a_chk), brep_intersect_vol(ch, p6b_chk))
-    # (3) P6A 9 个铁芯孔全通外表面 (R=72..105 处 Ø4.0 探针与 P6A 零干涉)
+    # (3) P6A 9 个背面轴向 Ø6.0 扳手通道 (X ∈ [178.0, 240.0]) 与 P6A/P6B/P5C/M2/P14/P14B 零干涉，
+    #     且在 (163.0, R=62.5) 切穿入 Ø10.2 铁芯槽、在 (158.0, R=66.5) 为实心盲底 (>0 体积)
+    p5c_chk = build_P5C_housing_rear_wall()
+    m2_chk = build_M2_rotor_yoke_flywheel()
+    p14_chk = build_P14_rotor_magnet_cage()
+    p14b_chk = build_P14B_magnet_retainer_cap()
     core_hole_block = 0.0
+    core_through_block = 0.0
+    blind_min_vol = float("inf")
     for i in range(9):
-        ang_deg = i * 40.0
-        probe_c = (
-            cq.Workplane("XZ")
-            .workplane(offset=-72.5)
-            .center(0.0, 0.0)
-            .circle(2.0)
-            .extrude(-32.0)
-            .rotate((0, 0, 0), (1, 0, 0), ang_deg)
-            .translate((X_GEN, Y_OUT, Z_SHAFT))
+        rad = math.radians(i * 40.0)
+        hy = Y_OUT + 62.5 * math.cos(rad)
+        hz = Z_SHAFT + 62.5 * math.sin(rad)
+        probe_wrench = (
+            cq.Workplane("YZ")
+            .workplane(offset=178.0)
+            .center(hy, hz)
+            .circle(3.0)
+            .extrude(62.0)
         )
-        core_hole_block = max(core_hole_block, brep_intersect_vol(probe_c, p6a_chk))
+        core_hole_block = max(
+            core_hole_block,
+            brep_intersect_vol(probe_wrench, p6a_chk),
+            brep_intersect_vol(probe_wrench, p6b_chk),
+            brep_intersect_vol(probe_wrench, p5c_chk),
+            brep_intersect_vol(probe_wrench, m2_chk),
+            brep_intersect_vol(probe_wrench, p14_chk),
+            brep_intersect_vol(probe_wrench, p14b_chk),
+        )
+        probe_through = (
+            cq.Workplane("YZ")
+            .workplane(offset=162.8)
+            .center(hy, hz)
+            .circle(0.5)
+            .extrude(0.4)
+        )
+        core_through_block = max(core_through_block, brep_intersect_vol(probe_through, p6a_chk))
+        by = Y_OUT + 66.5 * math.cos(rad)
+        bz = Z_SHAFT + 66.5 * math.sin(rad)
+        probe_blind = (
+            cq.Workplane("YZ")
+            .workplane(offset=157.5)
+            .center(by, bz)
+            .circle(1.0)
+            .extrude(1.0)
+        )
+        blind_min_vol = min(blind_min_vol, brep_intersect_vol(probe_blind, p6a_chk))
     # (4) P6B 表头槽(-Y)与进线孔(+Y)贯通且内腔可放 50×70 洞洞板与 48×29×26 电压表
     meter_probe = (
         cq.Workplane("XZ")
@@ -631,15 +668,17 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
         p8a_rod_clear <= VOL_TOL
         and wrench_block_vol <= VOL_TOL
         and core_hole_block <= VOL_TOL
+        and core_through_block <= VOL_TOL
+        and blind_min_vol > 0.0
         and p6b_cut_block <= VOL_TOL
         and cav_x >= 70.0 - 1e-6
         and cav_y >= 82.0 - 1e-6
         and cav_z >= 76.0 - 1e-6
     )
     results.append((
-        "DFA-10 (P8A穿槽/P6A扳手与全通/P6B内腔)",
+        "DFA-10 (P8A穿槽/P6A扳手与背面90°侧顶/P6B内腔)",
         dfa10,
-        f"P8A_clear={p8a_rod_clear:.4f}, wrench={wrench_block_vol:.4f}, 9cores={core_hole_block:.4f}, P6B_cuts={p6b_cut_block:.4f}, cav=({cav_x:.0f}×{cav_y:.0f}×{cav_z:.0f})",
+        f"P8A_clear={p8a_rod_clear:.4f}, wrench={wrench_block_vol:.4f}, 9cores_rear={core_hole_block:.6f}, through={core_through_block:.6f}, blind_min={blind_min_vol:.4f}, P6B_cuts={p6b_cut_block:.4f}, cav=({cav_x:.0f}×{cav_y:.0f}×{cav_z:.0f})",
     ))
 
     # DFA-11: 0 支撑快打真实大平面悬空面积校验 (单块共面悬空 > 30 mm^2 且 z > 2.0 mm, nz < -0.95 之和 < 150 mm^2)
@@ -670,6 +709,44 @@ def check_dfa_assertions() -> tuple[bool, list[str]]:
         "DFA-11 (0支撑大平面悬空<150mm²)",
         dfa11,
         ", ".join(oh_details),
+    ))
+
+    # DFA-12: P6A 90°侧顶与 P14 开窗无脆皮校验
+    p6a_mesh = trimesh.load_mesh(str(STL_DIR / "P6A_stator_ring.stl"))
+    p6a_flat_oh = 0.0
+    for f_idx, f_area in zip(p6a_mesh.facets, p6a_mesh.facets_area):
+        nz = float(p6a_mesh.face_normals[f_idx, 2].mean())
+        zc = float(p6a_mesh.triangles_center[f_idx, 2].mean())
+        if zc > 2.0 and nz < -0.95 and float(f_area) > 30.0:
+            p6a_flat_oh += float(f_area)
+    p14_solids = len(p14_chk.val().Solids())
+    p14_mesh = trimesh.load_mesh(str(STL_DIR / "P14_rotor_magnet_cage.stl"))
+    p14_probe_outer = (
+        cq.Workplane("YZ")
+        .workplane(offset=X_GEN - 0.5)
+        .center(Y_OUT + 33.5, Z_SHAFT)
+        .circle(0.2)
+        .extrude(1.0)
+    )
+    p14_outer_skin_vol = brep_intersect_vol(p14_probe_outer, p14_chk)
+    r_rib_root = 28.5
+    p14_rib_root = 2.0 * r_rib_root * math.sin(math.radians(15.0) - math.asin((P14_SLOT_SIZE[1] / 2.0) / r_rib_root))
+    p14_front_rim = (X_GEN - P14_SLOT_SIZE[0] / 2.0) - P14_X[0]
+    p14_m3_wall = P14B_HOLE_R * math.sin(math.radians(15.0)) - (P14_SLOT_SIZE[1] / 2.0) - 1.4
+    dfa12 = (
+        blind_min_vol > 0.0
+        and p6a_flat_oh <= 1e-6
+        and p14_solids == 1
+        and p14_mesh.is_watertight
+        and p14_outer_skin_vol <= VOL_TOL
+        and p14_rib_root >= 4.5
+        and p14_front_rim >= 1.80 - 1e-6
+        and p14_m3_wall >= 1.40
+    )
+    results.append((
+        "DFA-12 (P6A 90°侧顶与P14开窗无脆皮)",
+        dfa12,
+        f"blind={blind_min_vol:.2f}>0, P6A_oh={p6a_flat_oh:.1f}, P14_solids={p14_solids}, skin_vol={p14_outer_skin_vol:.6f}, rib={p14_rib_root:.2f}>=4.5, rim={p14_front_rim:.2f}>=1.80, m3_wall={p14_m3_wall:.2f}>=1.40",
     ))
 
     all_ok = all(ok for _, ok, _ in results)
@@ -929,7 +1006,7 @@ def main() -> int:
         print(ln)
     print(f"  Total B-Rep checks = {len(brep_lines)}")
 
-    print("\n=== [3/4] Checking v1.4.0 DFA Assertions (DFA-1 ~ DFA-11) ===")
+    print("\n=== [3/4] Checking v1.4.2 DFA Assertions (DFA-1 ~ DFA-12) ===")
     dfa_ok, dfa_lines = check_dfa_assertions()
     for ln in dfa_lines:
         print(ln)

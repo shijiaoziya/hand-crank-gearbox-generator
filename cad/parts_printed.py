@@ -545,7 +545,7 @@ def build_P6A_stator_ring() -> cq.Workplane:
     - 前连接法兰 X ∈ [132, 138], Y ∈ [-8, 120], Z ∈ [0, 155]，开 4 × Ø4.5 mm 过孔于 P6A_FLANGE_HOLES_YZ
     - 定子外环中心 (Y_OUT, Z_SHAFT)，X ∈ [138, 178]，R_in=57.5, R_out=72.0
     - 底脚收窄为 Y ∈ [35, 105], Z ∈ [0, 35]（避开 (114, 14)）
-    - 9 个径向 M3 铁芯锁紧孔全部外加同轴 Ø7.5 mm 让位孔从 R=72.0 贯通至 R=105.0
+    - 保留 R=65.5 mm 实心盲底，在背面端面 (X=178.0) R=62.5 mm 处开设 9 组轴向 90° 侧顶孔（Ø6.2 沉头 + Ø4.2 M3 热熔螺母孔）
     """
     x_flange0 = P6A_X[0]        # 132.0
     st_x0, st_x1 = P6_STATOR_X  # (138.0, 178.0)
@@ -580,11 +580,12 @@ def build_P6A_stator_ring() -> cq.Workplane:
     # 4. 统一挖出定子内孔 Ø115.0 mm (R = 57.5)，贯穿 X ∈ [131.5, 178.5]
     p6a = p6a.cut(_extrude_x_cyl(x_flange0 - 0.5, st_x1 + 0.5, Y_OUT, Z_SHAFT, P6_STATOR_R_IN * 2.0))
 
-    # 5. 周向 9 个径向 Ø10.2 mm 铁芯插槽、Ø24.0 让位沉槽、外端 M3 锁紧孔及同轴 Ø7.5 mm 贯通让位孔
+    # 5. 周向 9 个径向 Ø10.2 mm 铁芯插槽、Ø24.0 让位沉槽（保留 R=65.5 实心盲底），及背面 R=62.5 mm 轴向 90° 侧顶孔
     r_sock_in = P6_CORE_SOCKET_R[0] - 2.5
     r_sock_out = P6_CORE_SOCKET_R[1]
     for i in range(9):
         ang_deg = i * 40.0
+        rad = math.radians(ang_deg)
         bobbin_relief = (
             cq.Workplane("XZ")
             .workplane(offset=-r_sock_in)
@@ -603,25 +604,11 @@ def build_P6A_stator_ring() -> cq.Workplane:
             .rotate((0, 0, 0), (1, 0, 0), ang_deg)
             .translate((X_GEN, Y_OUT, Z_SHAFT))
         )
-        m3_lock = (
-            cq.Workplane("XZ")
-            .workplane(offset=-r_sock_out)
-            .center(0.0, 0.0)
-            .circle(HEAT_INSERT_M3_DIA / 2.0)
-            .extrude(-(P6_STATOR_R_OUT - r_sock_out + 0.5))
-            .rotate((0, 0, 0), (1, 0, 0), ang_deg)
-            .translate((X_GEN, Y_OUT, Z_SHAFT))
-        )
-        relief_75 = (
-            cq.Workplane("XZ")
-            .workplane(offset=-(P6_STATOR_R_OUT - 1.0))
-            .center(0.0, 0.0)
-            .circle(7.5 / 2.0)
-            .extrude(-(105.0 - (P6_STATOR_R_OUT - 1.0)))
-            .rotate((0, 0, 0), (1, 0, 0), ang_deg)
-            .translate((X_GEN, Y_OUT, Z_SHAFT))
-        )
-        p6a = p6a.cut(bobbin_relief).cut(socket).cut(m3_lock).cut(relief_75)
+        hy = Y_OUT + 62.5 * math.cos(rad)
+        hz = Z_SHAFT + 62.5 * math.sin(rad)
+        rear_cbore = _extrude_x_cyl(169.5, st_x1 + 0.5, hy, hz, 6.2)
+        rear_m3 = _extrude_x_cyl(162.5, 170.0, hy, hz, HEAT_INSERT_M3_DIA)
+        p6a = p6a.cut(bobbin_relief).cut(socket).cut(rear_cbore).cut(rear_m3)
 
     return p6a
 
@@ -1107,7 +1094,7 @@ def build_P14_rotor_magnet_cage() -> cq.Workplane:
     """
     P14: 3D 打印 12 极转子磁铁保持架。
     - 内孔 Ø56.3 mm 套在 M2 外圆，轴向 X ∈ [146, 170]，外径 Ø67.6 mm (R = 33.8)
-    - 12 个后端轴向贯通开口滑槽 (X ∈ [147.8, 170.5])
+    - 12 个径向彻底贯通开窗 + 后端轴向开口滑槽 (X ∈ [147.8, 170.5], r_slot_out=35.3 mm)
     - 后端面 X=170.0 的 3 条实体筋 (15°, 135°, 255°, R=30.8 mm) 开 3×Ø2.8 mm (深 8.0 mm) M3 螺钉底孔
     """
     x0, x1 = P14_X
@@ -1119,7 +1106,7 @@ def build_P14_rotor_magnet_cage() -> cq.Workplane:
     sx0 = X_GEN - slot_len / 2.0  # 147.8
     sx_open_len = 170.5 - sx0     # 22.7 mm，向后端面贯通开口
     r_slot_in = 27.5
-    r_slot_out = 28.0 + slot_thick  # 33.2 mm，保留 0.6 mm 外挡边
+    r_slot_out = P14_OD / 2.0 + 1.5  # 35.3 mm，向外径向彻底贯通开窗，100% 消除 0.203 mm 薄脆外皮
 
     for i in range(GEN_NUM_POLES):
         ang_deg = i * (360.0 / GEN_NUM_POLES)

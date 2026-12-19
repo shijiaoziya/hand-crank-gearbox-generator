@@ -759,12 +759,12 @@ def render_step01_heat_inserts():
     for hy, hz in P6B_MOUNT_HOLES_YZ:
         s.add_poly(make_cyl_x_poly(197, 207, hy, hz, 6.2), MAT_M4_RED, edges=False)
 
-    # P6A 9×M3 径向螺母
+    # P6A 9×M3 背面轴向侧顶螺母 (X=178 端面, R=62.5 mm)
     for i in range(GEN_NUM_SLOTS):
         ang = math.radians(i * 40.0)
-        yc = Y_OUT + 65 + 75.0 * math.cos(ang)
-        zc = Z_SHAFT + 75.0 * math.sin(ang)
-        s.add_poly(make_sphere_poly(X_GEN + 160, yc, zc, 5.5), MAT_M3_BLUE, edges=False)
+        yc = Y_OUT + 65 + 62.5 * math.cos(ang)
+        zc = Z_SHAFT + 62.5 * math.sin(ang)
+        s.add_poly(make_cyl_x_poly(176.0 + 160.0, 183.0 + 160.0, yc, zc, 5.0), MAT_M3_BLUE, edges=False)
 
     # P4 套筒 2×M4 指示点
     s.add_poly(make_sphere_poly(43.0 + off_p4[0], Y_OUT + off_p4[1], Z_SHAFT + 14.0 + off_p4[2], 6.0), MAT_M4_RED, edges=False)
@@ -786,7 +786,7 @@ def render_step01_heat_inserts():
     draw_callout(d, s.project(60, -20, -41), (620, 890), "7", ["P5A 底板：前后 6×M4 (红) + 左右 4×M3 (蓝)"], accent=(200, 30, 30))
 
     draw_callout(d, s.project(197, 20, 80), (1770, 130), "8", ["P5C 后壁：16×M4 + 6×M3", "含 P13 8贯通 + P6A 4 + P6B 4"], accent=(200, 30, 30), align="right")
-    draw_callout(d, s.project(X_GEN + 160, Y_OUT + 65 + 75.0, Z_SHAFT), (1770, 330), "9", ["P6A 定子环：9×M3 (蓝)", "外圆径向压入锁铁芯"], accent=(25, 80, 185), align="right")
+    draw_callout(d, s.project(178.0 + 160.0, Y_OUT + 65 + 62.5, Z_SHAFT), (1770, 330), "9", ["P6A 定子环背面：9×M3 (90°侧顶铁芯)"], accent=(25, 80, 185), align="right")
     draw_callout(d, s.project(332, -150, 40), (1770, 740), "10", ["P6B 电控盒：4×M3 (蓝)", "盒底压入固定 5×7 洞洞板"], accent=(25, 80, 185), align="right")
 
     im = draw_header_footer(
@@ -866,7 +866,6 @@ def render_step03_shafts():
     s.add_poly(get_part_poly("S_out", pm.build_REF_output_shaft), MAT_STEEL, metallic=True, offset=(0, dy_out, 0))
     s.add_poly(get_part_poly("P4", pp.build_P4_output_gear_cluster), MAT_GEAR, offset=(30, dy_out, 0))
     s.add_poly(make_cyl_x_poly(-5, 0, Y_OUT + dy_out, Z_SHAFT, 18.0), MAT_RING, metallic=True)
-    s.add_poly(make_cyl_x_poly(145, 150, Y_OUT + dy_out, Z_SHAFT, 18.0), MAT_RING, metallic=True)
 
     s.setup_camera_and_lights(azim_deg=-42.0, elev_deg=26.0, zoom=0.98)
     im = s.render_pil()
@@ -883,7 +882,7 @@ def render_step03_shafts():
     draw_callout(d, s.project(10, Y_MID + dy_mid, Z_SHAFT + 18), (620, 110), "②", ["中间轴系：M1 (136 mm 无槽)", "P19 (5.9 mm) + P2 (17T 轮毂朝+X顶粗段, 3×M3×8)"], accent=(30, 64, 175))
     draw_callout(d, s.project(135, Y_MID + dy_mid, Z_SHAFT + 45), (1080, 750), "③", ["P3 从右端滑入单 D 段", "35T 朝左(-X) / 53T 朝右(+X)"], accent=(185, 28, 28))
 
-    draw_callout(d, s.project(95, Y_OUT + dy_out, Z_SHAFT + 35), (1770, 120), "④", ["输出轴系：S_out (198 mm 单D)", "P4 (35T 朝左 / 17T 朝右)", "2×M4×12 顶丝 + 两侧 Ø10 固定环"], accent=(15, 118, 110), align="right")
+    draw_callout(d, s.project(95, Y_OUT + dy_out, Z_SHAFT + 35), (1770, 120), "④", ["输出轴系：S_out (198 mm 单D)", "P4 (35T 朝左 / 17T 朝右)", "2×M4×6 顶丝 + 仅左侧装Ø10固定环（右侧留空避空挡53T）"], accent=(15, 118, 110), align="right")
 
     im = draw_header_footer(
         im,
@@ -1096,17 +1095,11 @@ def render_step07_stator_assembly():
         )
         s.add_poly(cq_to_vtk_polydata(core, tol=0.05), MAT_STEEL, metallic=True)
 
-        # M3×8 径向顶紧螺钉
-        scr = (
-            cq.Workplane("XZ")
-            .workplane(offset=-(STATOR_CORE_R_IN + STATOR_CORE_LEN + 22.0))
-            .center(0.0, 0.0)
-            .circle(2.0)
-            .extrude(-8.0)
-            .rotate((0, 0, 0), (1, 0, 0), ang_deg)
-            .translate((X_GEN + 40.0, Y_OUT + dy_e, Z_SHAFT + dz_e))
-        )
-        s.add_poly(cq_to_vtk_polydata(scr, tol=0.05), MAT_M3_BLUE, edges=False)
+        # M3×8 从 P6A 敞开背面 (+X → -X) 沿轴向在 R=62.5 mm 处拧入的 3D 爆炸形态
+        hy_scr = Y_OUT + 62.5 * math.cos(ar)
+        hz_scr = Z_SHAFT + 62.5 * math.sin(ar)
+        s.add_poly(make_cyl_x_poly(238.0, 246.0, hy_scr, hz_scr, 3.6), MAT_M3_BLUE, edges=False)
+        s.add_poly(make_cyl_x_poly(246.0, 249.0, hy_scr, hz_scr, 5.5), MAT_M3_BLUE, edges=False)
 
     # 4×M4×16 锁 P6A 到 P5C
     for hy, hz in P6A_FLANGE_HOLES_YZ:
@@ -1121,6 +1114,11 @@ def render_step07_stator_assembly():
         p_out = s.project(X_GEN + 40, Y_OUT + 115 * math.cos(ar), Z_SHAFT + 115 * math.sin(ar))
         p_in = s.project(X_GEN + 40, Y_OUT + 65 * math.cos(ar), Z_SHAFT + 65 * math.sin(ar))
         draw_dashed_arrow(d, p_out, p_in, color=(211, 84, 0), width=3)
+    for i in [0, 2, 5, 7]:
+        ar = math.radians(i * 40.0)
+        hy_scr = Y_OUT + 62.5 * math.cos(ar)
+        hz_scr = Z_SHAFT + 62.5 * math.sin(ar)
+        draw_dashed_arrow(d, s.project(236.0, hy_scr, hz_scr), s.project(218.0, hy_scr, hz_scr), color=(25, 80, 185), width=3)
 
     # 精确计算无遮挡槽位实体的世界坐标中心作为引线锚点
     # ① P15 骨架 (选 i=2, ang=80° 上方)
@@ -1139,17 +1137,16 @@ def render_step07_stator_assembly():
         Y_OUT + (r_core + 48.0) * math.cos(a_core),
         Z_SHAFT + (r_core + 48.0) * math.sin(a_core),
     )
-    # ③ M3×8 螺钉 (选 i=0, ang=0° 最右侧)
-    r_scr = STATOR_CORE_R_IN + STATOR_CORE_LEN + 26.0
+    # ③ M3×8 背面轴向侧顶螺钉 (选 i=0, ang=0°, X=243.5, R=62.5)
     p_scr = (
-        X_GEN + 40.0,
-        Y_OUT + r_scr + 48.0,
+        243.5,
+        Y_OUT + 62.5,
         Z_SHAFT,
     )
 
     draw_callout(d, s.project(*p_bob), (28, 130), "①", ["9 个绕好线的 P15 骨架", "单槽 200 匝 Ø0.40 漆包线", "套在 Ø10×30 铁芯上"], accent=(180, 83, 9))
     draw_callout(d, s.project(*p_core), (28, 340), "②", ["9 根 Ø10×30 mm 铁芯", "从外向内径向插入 P6A 槽"], accent=(51, 65, 85))
-    draw_callout(d, s.project(*p_scr), (28, 520), "③", ["9 颗 M3×8 径向顶紧", "铁芯内端与转子留 1.7 mm 气隙"], accent=(25, 80, 185))
+    draw_callout(d, s.project(*p_scr), (1770, 520), "③", ["9颗M3×8从背面90°侧顶锁死铁芯", "铁芯内端与转子留 1.7 mm 气隙"], accent=(25, 80, 185), align="right")
     draw_callout(d, s.project(158, 114, 148), (1770, 140), "④", ["4×M4×16 锁到 P5C 后壁", "先盘绕转子确认无扫膛再拧死"], accent=(200, 30, 30), align="right")
 
     im = draw_header_footer(
